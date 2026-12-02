@@ -527,3 +527,4 @@ html[data-theme=dark] .tl-street{filter:invert(1) hue-rotate(180deg) brightness(
 .pst-bar{height:6px;border-radius:3px;background:var(--card2);overflow:hidden;margin:14px 0 6px}.pst-bar i{display:block;height:100%;background:linear-gradient(90deg,#F2B03D,#E5484D)}
 #toast.warn{background:#B7791F;color:#fff}
 .chip.rep:not(.on) .n{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}.chip.pc:not(.on) .n{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.arr-row{display:flex;gap:8px}.pst-btn{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);font-weight:800}.pst-btn svg{width:18px;height:18px}
