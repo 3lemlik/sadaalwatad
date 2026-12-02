@@ -36,21 +36,23 @@ function pDash(el) { const T = DB.tickets, today = dayKey(Date.now()), open = T.
    <div class="card kpi k2" data-kpi="prog" role="button" tabindex="0"><div class="t">قيد العمل${ic('clock')}</div><b class="num">${prog.length}</b><small>${res.length} بانتظار التأكيد</small></div>
    <div class="card kpi k3" data-kpi="closed" role="button" tabindex="0"><div class="t">أُغلقت اليوم${ic('ck')}</div><b class="num">${closedToday}</b><small>${T.filter(t => t.closedAt && monthKey(t.closedAt) === mk).length} خلال هذا الشهر</small></div>
    <div class="card kpi k4" data-kpi="duty" role="button" tabindex="0"><div class="t">فنيون في الدوام${ic('users')}</div><b class="num">${onDuty.length}<small style="font-size:15px"> / ${techs().length}</small></b><small>${onDuty.map(u => esc(u.name.split(' ')[0])).join('، ') || 'لا أحد حالياً'}</small></div></div>
-  <div class="cols"><div class="card"><div class="card-h"><h3>تذاكر تحتاج متابعة</h3><span class="sp"></span><button class="btn sec sm" data-pg="tickets">عرض الكل</button></div>${tTable([...res, ...prog, ...open].slice(0, 7), true)}</div>
+  <div class="cols"><div class="card"><div class="card-h"><h3>تذاكر تحتاج متابعة</h3>${T.filter(isPost).length ? `<button class="bdg pst" data-allpost>${ic('clock')}مؤجلة <span class="num">${T.filter(isPost).length}</span></button>` : ''}<span class="sp"></span><button class="btn sec sm" data-pg="tickets">عرض الكل</button></div>${tTable([...res, ...prog, ...open].slice(0, 7), true)}</div>
    <div style="display:flex;flex-direction:column;gap:18px">${pend.length ? `<div class="card"><div class="card-h"><h3>تنبيهات الحضور</h3><span class="bdg urg num">${pend.length}</span></div>${pend.map(alertRow).join('')}</div>` : ''}
    <div class="card"><div class="card-h"><h3>إنجاز الفنيين</h3><small>${MON[new Date().getMonth()]}</small></div><div class="card-b"><div class="bars">${rows.map(([u, s]) => `<div class="br"><span class="tech"><span class="av">${esc(initials(u.name))}</span>${esc(u.name.split(' ')[0])}</span><div class="trk"><i style="width:${s.net / mx * 100}%"></i></div><b class="num">${s.net}</b></div>`).join('')}</div><p class="hint" style="margin-top:12px">صافي التذاكر المغلقة بعد الخصومات.</p></div></div></div></div><div style="margin-top:18px">${availCard()}</div>`; }
 function tTable(L, compact) { if (!L.length) return '<div class="empty">لا توجد تذاكر مطابقة.</div>';
   if (innerWidth < 640) return `<div class="tcl">${L.map(tCard).join('')}</div>`;
   return `<div class="tw"><table class="tbl"><thead><tr><th>الرقم</th><th>المشترك</th><th class="hm">نوع العطل</th><th>الفني</th><th>الحالة</th>${compact ? '' : '<th class="hm">آخر تحديث</th>'}</tr></thead><tbody>${L.map(t => { const r = repeats(t.sub, t.id).length, last = t.updates[t.updates.length - 1];
-    return `<tr data-tk="${t.id}"><td><span class="tno num">#${t.no}</span>${t.prio === 'urgent' ? ' <span class="bdg urg plain">عاجل</span>' : ''}</td><td class="sub"><b>${esc(t.sub.name)}</b><small><span class="num">${esc(t.sub.phone)}</span> · ${esc(t.sub.area)}${r ? ` · <span style="color:var(--warn)">مكررة ${r}</span>` : ''}</small></td><td class="hm">${esc(t.type)}</td><td>${t.techId ? `<span class="tech"><span class="av">${esc(initials(U(t.techId).name))}</span>${esc(U(t.techId).name)}</span>` : '<span style="color:var(--bad);font-weight:600">غير مسند</span>'}</td><td><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span></td>${compact ? '' : `<td class="hm" style="color:var(--mute);font-size:12.5px">${since(last.at)}</td>`}</tr>`; }).join('')}</tbody></table></div>`; }
+    return `<tr data-tk="${t.id}"><td><span class="tno num">#${t.no}</span>${t.prio === 'urgent' ? ' <span class="bdg urg plain">عاجل</span>' : ''}</td><td class="sub"><b>${esc(t.sub.name)}</b><small><span class="num">${esc(t.sub.phone)}</span> · ${esc(t.sub.area)}${r ? ` · <span style="color:var(--warn)">مكررة ${r}</span>` : ''}</small></td><td class="hm">${esc(t.type)}</td><td>${t.techId ? `<span class="tech"><span class="av">${esc(initials(U(t.techId).name))}</span>${esc(U(t.techId).name)}</span>` : '<span style="color:var(--bad);font-weight:600">غير مسند</span>'}</td><td><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${isPost(t) ? ` <button class="bdg pst" data-postk="${t.id}" title="عرض سبب التأجيل">${ic('clock')}مؤجلة</button>` : ''}</td>${compact ? '' : `<td class="hm" style="color:var(--mute);font-size:12.5px">${since(last.at)}</td>`}</tr>`; }).join('')}</tbody></table></div>`; }
 
 /* التذاكر */
 function pTickets(el) { const all = DB.tickets.slice().sort((a, b) => b.at - a.at), q = norm(TF.q);
-  const cnt = { active: all.filter(t => t.status !== 'closed').length, open: all.filter(t => t.status === 'open').length, prog: all.filter(t => t.status === 'prog').length, res: all.filter(t => t.status === 'res').length, closed: all.filter(t => t.status === 'closed').length, all: all.length };
-  let L = all.filter(t => TF.st === 'all' ? true : TF.st === 'active' ? t.status !== 'closed' : t.status === TF.st); if (TF.tech) L = L.filter(t => t.techId === TF.tech);
+  const cnt = { active: all.filter(t => t.status !== 'closed').length, open: all.filter(t => t.status === 'open').length, prog: all.filter(t => t.status === 'prog').length, res: all.filter(t => t.status === 'res').length, closed: all.filter(t => t.status === 'closed').length, all: all.length, rep: all.filter(t => repeats(t.sub, t.id).length).length, post: all.filter(isPost).length };
+  const skey = t => norm(t.sub.phone) || norm(t.sub.user) || norm(t.sub.serial) || norm(t.sub.name);
+  let L = all.filter(t => TF.st === 'all' ? true : TF.st === 'active' ? t.status !== 'closed' : TF.st === 'rep' ? repeats(t.sub, t.id).length > 0 : TF.st === 'post' ? isPost(t) : t.status === TF.st);
+  if (TF.st === 'rep') L.sort((a, b) => skey(a).localeCompare(skey(b)) || b.at - a.at); if (TF.tech) L = L.filter(t => t.techId === TF.tech);
   if (q) L = L.filter(t => [t.no, t.sub.name, t.sub.phone, t.sub.user, t.sub.serial, t.sub.area].some(x => norm(x).includes(q)));
   el.innerHTML = `<div class="ph"><div><h2>التذاكر</h2><p>كل التذاكر وحالتها والفني المسؤول عنها.</p></div><span class="sp"></span><button class="btn sec" data-act="csv">${ic('dl')}تصدير</button><button class="btn grad" data-act="newt">${ic('plus')}تذكرة جديدة</button></div>
-  <div class="card"><div class="flt">${[['active', 'النشطة'], ['open', 'مفتوحة'], ['prog', 'قيد العمل'], ['res', 'بانتظار التأكيد'], ['closed', 'مغلقة'], ['all', 'الكل']].map(([k, n]) => `<button class="chip ${TF.st === k ? 'on' : ''}" data-tst="${k}">${n} <span class="n num">${cnt[k]}</span></button>`).join('')}
+  <div class="card"><div class="flt">${[['active', 'النشطة'], ['open', 'مفتوحة'], ['prog', 'قيد العمل'], ['res', 'بانتظار التأكيد'], ['closed', 'مغلقة'], ['all', 'الكل'], ['rep', 'المكررة'], ['post', 'المؤجلة']].map(([k, n]) => `<button class="chip ${TF.st === k ? 'on' : ''} ${k === 'rep' ? 'rep' : k === 'post' ? 'pc' : ''}" data-tst="${k}">${n} <span class="n num">${cnt[k]}</span></button>`).join('')}
    <span style="flex:1"></span><select class="inp" id="tfT" style="width:auto;height:34px;font-size:13px"><option value="">كل الفنيين</option>${techs().map(u => `<option value="${u.id}" ${TF.tech === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
    <input class="inp" id="tfQ" placeholder="بحث…" value="${esc(TF.q)}" style="width:200px;height:34px;font-size:13px"></div>${tTable(L)}</div>`;
   $('#tfT').onchange = e => { TF.tech = e.target.value; pTickets(el); }; $('#tfQ').oninput = e => { TF.q = e.target.value; clearTimeout(pTickets.t); pTickets.t = setTimeout(() => { pTickets(el); const i = $('#tfQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); }; }
@@ -86,7 +88,7 @@ function ticketView(id) { const t = DB.tickets.find(x => x.id === id); if (!t) r
   const m = modal(`التذكرة <span class="num" style="color:var(--brand)">#${t.no}</span>`, `<div class="td-grid"><div style="display:flex;flex-direction:column;gap:14px;min-width:0">
    <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${t.prio === 'urgent' ? '<span class="bdg urg">عاجلة</span>' : ''}<span class="bdg plain closed">${esc(t.type)}</span><span class="bdg plain closed">${ic(FAULT[t.fault][1].slice(2))} ${FAULT[t.fault][0]}</span></div>
    ${t.desc ? `<p style="font-size:14px;color:var(--ink2);background:var(--card2);padding:12px 14px;border-radius:12px">${esc(t.desc)}</p>` : ''}
-   ${t.postponed && t.status !== 'closed' ? `<div class="warnbox post">${ic('clock')}<div><b>أجّلها الفني</b><span class="hint">${esc(t.postponed.reason)} · ${dfmt(t.postponed.at)}</span></div></div>` : ''}
+   ${isPost(t) ? `<div class="warnbox post">${ic('clock')}<div><b>أجّلها ${esc(U(t.techId).name)}</b><span class="hint">السبب: ${esc(t.postponed.reason)} · ${dfmt(t.postponed.at)} · يُعاد فتحها تلقائياً ${hm(postUntil(t))}</span></div></div>` : ''}
    ${t.status === 'res' ? `<div class="warnbox" style="background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)">${ic('ck')}<div><b style="color:var(--ok)">أفاد الفني بحل المشكلة</b><span class="hint">تواصل مع المشترك للتأكد، ثم أغلق التذكرة أو أعدها للفني.</span></div></div>` : ''}
    <div class="sect sect-r"><span>سجل التذكرة</span>${t.updates.some(u => u.loc) ? `<button class="btn soft sm" data-tmap>${ic('map')}خريطة التذكرة</button>` : ''}</div><div class="tl">${t.updates.map(u => `<div class="tli ${u.kind}"><div class="h"><b>${esc(U(u.by).name)}</b><small>${dfmt(u.at)}</small>${u.kind === 'arr' ? '<span class="bdg prog plain">زيارة</span>' : ''}${u.kind === 'res' ? '<span class="bdg res plain">حل</span>' : ''}</div><p>${esc(u.text)}</p>${u.photo || u.loc ? `<div class="att">${u.photo ? phImg(u.photo) : ''}${u.loc ? `<a class="loc" href="${mapUrl(u.loc)}" target="_blank" rel="noopener">${ic('pin')}موقع الفني ±<span class="num">${Math.round(u.loc.acc || 0)}</span>م</a>` : ''}</div>` : ''}</div>`).join('')}</div>
    <div class="fld"><label>إضافة ملاحظة من المكتب</label><div style="display:flex;gap:8px"><input class="inp" id="tvN" placeholder="ملاحظة داخلية…"><button class="btn sec" data-note>إضافة</button></div></div></div>
@@ -216,6 +218,8 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((e.target.closest('.mdl') || e.target.closest('.drw')) && !e.target.closest('[data-tk]')) return;
   if ((b = q('[data-kpi]'))) return kpiPanel(b.dataset.kpi);
   if ((b = q('[data-pg]'))) return go(b.dataset.pg);
+  if ((b = q('[data-postk]'))) { e.stopPropagation(); return postTicket(b.dataset.postk); }
+  if ((b = q('[data-allpost]'))) return postView(null);
   if ((b = q('[data-tk]'))) return ticketView(b.dataset.tk);
   if ((b = q('[data-tst]'))) { TF.st = b.dataset.tst; return renderPage(); }
   if ((b = q('[data-tech]'))) return techPanel(b.dataset.tech);
@@ -247,7 +251,7 @@ function officeSheet() { const m = modal('إضافة حساب مكتب', `<div c
 const STAGES = ['فُتحت', 'زيارة', 'حُلّت', 'أُغلقت'];
 function stageOf(t) { if (t.status === 'closed') return 3; if (t.status === 'res') return 2; if (t.updates.some(u => u.kind === 'arr')) return 1; return 0; }
 function tCard(t) { const st = stageOf(t), u = U(t.techId), age = (t.closedAt || Date.now()) - t.at;
-  return `<button class="tcard ${t.prio === 'urgent' ? 'urg' : ''}" data-tk="${t.id}"><div class="tc-top"><span class="tno num">#${t.no}</span><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${t.prio === 'urgent' ? '<span class="bdg urg plain">عاجلة</span>' : ''}<span class="sp"></span><span class="tc-age">${ic('clock')}${t.closedAt ? 'خلال ' + durTxt(age) : since(t.at)}</span></div>
+  return `<button class="tcard ${t.prio === 'urgent' ? 'urg' : ''}" data-tk="${t.id}"><div class="tc-top"><span class="tno num">#${t.no}</span><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${t.prio === 'urgent' ? '<span class="bdg urg plain">عاجلة</span>' : ''}${isPost(t) ? `<span class="bdg pst" data-postk="${t.id}">${ic('clock')}مؤجلة</span>` : ''}<span class="sp"></span><span class="tc-age">${ic('clock')}${t.closedAt ? 'خلال ' + durTxt(age) : since(t.at)}</span></div>
    <div class="tc-mid"><span class="tc-ic">${ic(FAULT[t.fault][1].slice(2))}</span><div class="jx"><b>${esc(t.sub.name)}</b><small>${esc(t.type)} · ${FAULT[t.fault][0]}</small></div>${t.rx ? `<span class="tc-sig num" style="color:${t.rx.a >= -22 ? 'var(--ok)' : t.rx.a >= -26 ? 'var(--warn)' : 'var(--bad)'}">${t.rx.a}<small>dBm</small></span>` : ''}</div>
    <div class="tc-meta"><span>${ic('pin')}${esc(t.sub.area)}</span><span class="num">${ic('call')}${esc(t.sub.phone)}</span></div>
    <div class="tc-steps">${STAGES.map((n, i) => `<span class="${i <= st ? 'on' : ''}"><i></i>${n}</span>`).join('')}</div>
@@ -270,7 +274,7 @@ function kpiPanel(kind) { const T = DB.tickets, today = dayKey(Date.now()); let 
   const d = document.createElement('div'); d.className = 'drw-wrap'; d.innerHTML = `<div class="drw ${cls}"><div class="drw-h"><button class="ib" data-dclose>${ic('x')}</button><span class="drw-ic">${ic(icon)}</span><h3>${title}</h3><p>${sub}</p>
     <div class="drw-s">${stats.map(([n, v]) => `<div><b class="num">${v}</b><small>${n}</small></div>`).join('')}</div></div><div class="drw-b">${list}</div>${kind === 'open' ? `<div class="drw-f"><button class="btn grad blk" data-act="newt">${ic('plus')}فتح تذكرة جديدة</button></div>` : ''}</div>`;
   const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 220); };
-  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-dclose]')) return close(); const tk = e.target.closest('[data-tk]'); if (tk) { e.stopPropagation(); ticketView(tk.dataset.tk); } if (e.target.closest('[data-act="newt"]')) { e.stopPropagation(); close(); newTicket(); } });
+  d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-dclose]')) return close(); const pk = e.target.closest('[data-postk]'); if (pk) { e.stopPropagation(); return postTicket(pk.dataset.postk); } const tk = e.target.closest('[data-tk]'); if (tk) { e.stopPropagation(); ticketView(tk.dataset.tk); } if (e.target.closest('[data-act="newt"]')) { e.stopPropagation(); close(); newTicket(); } });
   document.body.appendChild(d); }
 
 /* لوحة الفني: إحصائياته وسجل تذاكره */
@@ -289,7 +293,7 @@ function techPanel(tid) { const R = perf(TECHM), r = R.find(x => x.u.id === tid)
 
 /* الفنيون المتاحون: من في الدوام وغير مشغول بتذكرة، ومن مشغول ورقم تذكرته، وإنجاز اليوم */
 function techDay(u) { const today = dayKey(Date.now()), a = attToday(u.id), duty = !!(a && a.in && !a.out), mine = DB.tickets.filter(t => t.techId === u.id);
-  const active = mine.filter(t => t.status === 'open' || t.status === 'prog'), post = active.filter(t => t.postponed), busy = active.filter(t => !t.postponed);
+  const active = mine.filter(t => t.status === 'open' || t.status === 'prog'), post = active.filter(isPost), busy = active.filter(t => !isPost(t));
   const doneToday = mine.filter(t => t.updates.some(x => x.kind === 'res' && x.by === u.id && dayKey(x.at) === today) || (t.closedAt && dayKey(t.closedAt) === today && !t.noCount)).length;
   const st = !duty ? 'off' : busy.length ? 'busy' : 'free'; return { u, a, duty, busy, post, active, doneToday, st }; }
 let AVF = 'all', AVX = false;
@@ -304,10 +308,21 @@ function availCard() { const A = techs().map(techDay), ord = { free: 0, busy: 1,
    <div class="avl-lg"><span>${ic('ck')}أنجز اليوم</span><span>${ic('clock')}لم تُنجز</span><span>${ic('alert')}مؤجلة</span></div></div>`; }
 
 /* نافذة أسباب التأجيل */
-function postView(tid) { const u = U(tid), L = DB.tickets.filter(t => t.techId === tid && t.postponed && t.status !== 'closed').sort((a, b) => b.postponed.at - a.postponed.at);
+function postView(tid) { const u = tid ? U(tid) : null, L = DB.tickets.filter(t => (!tid || t.techId === tid) && isPost(t)).sort((a, b) => b.postponed.at - a.postponed.at);
   const d = document.createElement('div'); d.className = 'dlg';
-  d.innerHTML = `<div class="dlg-b post-b"><span class="dlg-i warn">${ic('clock')}</span><h3>تذاكر مؤجلة · ${esc(u.name)}</h3><p>${L.length} ${L.length === 1 ? 'تذكرة' : 'تذاكر'} بانتظار استئناف العمل</p>
-    <div class="post-l">${L.map(t => `<button class="post-i" data-ptk="${t.id}"><div class="post-t"><span class="num">#${t.no}</span><b>${esc(t.sub.name)}</b><small>${since(t.postponed.at)}</small></div><div class="post-r">${ic('alert')}${esc(t.postponed.reason)}</div><small class="hint">${esc(t.sub.area)} · ${esc(t.type)}</small></button>`).join('')}</div>
+  d.innerHTML = `<div class="dlg-b post-b"><span class="dlg-i warn">${ic('clock')}</span><h3>تذاكر مؤجلة${u ? ' · ' + esc(u.name) : ''}</h3><p>${L.length} ${L.length === 1 ? 'تذكرة' : 'تذاكر'} بانتظار استئناف العمل</p>
+    <div class="post-l">${L.map(t => `<button class="post-i" data-ptk="${t.id}"><div class="post-t"><span class="num">#${t.no}</span><b>${esc(t.sub.name)}</b><small>${since(t.postponed.at)}</small></div><div class="post-r">${ic('alert')}${esc(t.postponed.reason)}</div><small class="hint">${esc(U(t.techId).name)} · ${esc(t.sub.area)} · يُعاد فتحها ${hm(postUntil(t))}</small></button>`).join('')}</div>
     <div class="dlg-a"><button class="btn sec" data-dno>إغلاق</button></div></div>`;
   d.addEventListener('click', e => { const k = e.target.closest('[data-ptk]'); if (k) { d.remove(); return ticketView(k.dataset.ptk); } if (e.target === d || e.target.closest('[data-dno]')) d.remove(); });
+  document.body.appendChild(d); }
+
+/* تبويب سبب التأجيل لتذكرة واحدة */
+function postTicket(id) { const t = DB.tickets.find(x => x.id === id); if (!t || !t.postponed) return; const left = Math.max(0, postUntil(t) - Date.now());
+  const d = document.createElement('div'); d.className = 'dlg';
+  d.innerHTML = `<div class="dlg-b"><span class="dlg-i warn">${ic('clock')}</span><h3>التذكرة #${t.no} مؤجلة</h3><p>${esc(t.sub.name)} · ${esc(t.sub.area)}</p>
+    <div class="pst-box"><small>سبب التأجيل</small><b>${esc(t.postponed.reason)}</b></div>
+    <div class="pst-g"><div><small>الفني</small><b>${esc(U(t.techId).name)}</b></div><div><small>وقت التأجيل</small><b>${hm(t.postponed.at)}</b></div><div><small>يُعاد فتحها</small><b>${hm(postUntil(t))}</b></div></div>
+    <div class="pst-bar"><i style="width:${Math.min(100, (1 - left / POSTH) * 100)}%"></i></div><small class="hint">يتبقى ${durTxt(left)} على إعادة الفتح التلقائي</small>
+    <div class="dlg-a"><button class="btn grad" data-pgo>فتح التذكرة</button><button class="btn sec" data-dno>إغلاق</button></div></div>`;
+  d.addEventListener('click', e => { if (e.target.closest('[data-pgo]')) { d.remove(); return ticketView(t.id); } if (e.target === d || e.target.closest('[data-dno]')) d.remove(); });
   document.body.appendChild(d); }

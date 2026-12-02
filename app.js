@@ -63,6 +63,19 @@ function toggleTheme() { const t = document.documentElement.dataset.theme === 'd
 function logo(cls = '', full = false) { const f = full ? 'full' : 'mark'; return `<img class="logo-l ${cls}" src="${f}.png" alt="صدى الوتد"><img class="logo-d ${cls}" src="${f}-d.png" alt="صدى الوتد">`; }
 /* مدة الدوام الفعلية: من الحضور حتى الانصراف (أو الآن) مطروحاً منها فترات الانقطاع */
 function attDur(a) { if (!a || !a.in) return 0; const end = a.out ? a.out.at : (a.day === dayKey(Date.now()) ? Date.now() : a.in.at); return Math.max(0, end - a.in.at - (a.gaps || []).reduce((s, g) => s + (g.to - g.from), 0)); }
+/* التأجيل: ساعة واحدة ثم يُعاد فتح التذكرة تلقائياً */
+const POSTH = 36e5, postUntil = t => t.postponed ? (t.postponed.until || t.postponed.at + POSTH) : 0;
+const isPost = t => !!(t.postponed && t.status !== 'closed' && postUntil(t) > Date.now());
+function sweepPost() { if (!ME) return; let ch = false;
+  DB.tickets.forEach(t => { if (!t.postponed || isPost(t)) return; if (ME.role === 'tech' && t.techId !== ME.id) return; const id = 'rp_' + t.postponed.at;
+    if (!t.updates.some(u => u.id === id)) t.updates.push({ id, at: postUntil(t), by: t.techId || ME.id, kind: 'sys', text: 'انتهت مدة التأجيل وأُعيد فتح التذكرة تلقائياً' }); delete t.postponed; ch = true; });
+  if (ch) save(); }
+setInterval(() => { sweepPost(); }, 30000);
+/* إشعار المكتب عند تأجيل تذكرة جديدة */
+let POSTSEEN = null;
+function notifyPost() { if (!ME || ME.role === 'tech') return; const cur = DB.tickets.filter(isPost).map(t => t.id + ':' + t.postponed.at);
+  if (POSTSEEN === null) { POSTSEEN = new Set(cur); return; }
+  cur.forEach(k => { if (POSTSEEN.has(k)) return; POSTSEEN.add(k); const t = DB.tickets.find(x => x.id === k.split(':')[0]); if (t) toast(`أجّل ${U(t.techId).name} التذكرة #${t.no}: ${t.postponed.reason}`, 'warn'); }); }
 function boot() {
   if (!STORE.init()) return msgScreen('النظام غير مهيأ', 'لم تُضبط إعدادات قاعدة البيانات بعد.');
   msgScreen('', '', true);
@@ -74,7 +87,7 @@ async function authed(fu) { if (STORE.busy) return;
     catch (e) { console.warn(e); msgScreen('تعذّر الاتصال', 'تحقق من الإنترنت ثم أعد المحاولة.'); } }
 function msgScreen(t, p, load) { $('#root').innerHTML = `<div class="msgs">${load ? '<div class="spin"></div>' : `<img src="mark.png" alt=""><h2>${t}</h2><p>${p}</p><button class="btn grad" onclick="location.reload()">إعادة المحاولة</button>`}</div>`; }
 /* عند وصول أي تغيير من قاعدة البيانات */
-function onData() { if (!ME) return; const n = DB.users.find(u => u.id === ME.id); if (n) { if (n.off) return AUTH.signOut(); ME = n; }
+function onData() { if (!ME) return; sweepPost(); notifyPost(); const n = DB.users.find(u => u.id === ME.id); if (n) { if (n.off) return AUTH.signOut(); ME = n; }
   if (document.querySelector('.mdl,.drw-wrap,.lb,.dlg') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { window.__dirty = 1; return; }
   window.__dirty = 0; const y = window.scrollY; if (ME.role === 'tech') { TT ? techTicket(TT) : renderTech(); } else renderPageOrDesk(); window.scrollTo(0, y); }
 setInterval(() => { if (window.__dirty) onData(); }, 3000);
