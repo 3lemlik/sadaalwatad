@@ -1,5 +1,5 @@
 /* ===== تطبيق الفني ===== */
-let TP = 'home', TT = null, TKF = 'active', WATCH = null, LOCBAD = 0;
+let TANIM = '', TP = 'home', TT = null, TKF = 'active', WATCH = null, LOCBAD = 0;
 function renderTech() { if (TT) return techTicket(TT);
   const a = attToday(ME.id), mine = DB.tickets.filter(t => t.techId === ME.id), pool = DB.tickets.filter(t => !t.techId && t.status !== 'closed'), act = mine.filter(t => t.status !== 'closed'), s = techStats(ME.id);
   const on = a && a.in && !a.out, h = new Date().getHours();
@@ -80,9 +80,9 @@ function shrink(file) { return new Promise((res, rej) => { const u = URL.createO
 
 document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') return; const q = s => e.target.closest(s); let b;
   if ((b = q('[data-zoom]'))) { const lb = document.createElement('div'); lb.className = 'lb'; lb.innerHTML = `<img src="${b.src}">`; lb.onclick = () => lb.remove(); document.body.appendChild(lb); return; }
-  if ((b = q('[data-tp]'))) { TP = b.dataset.tp; TT = null; renderTech(); window.scrollTo(0, 0); return; }
+  if ((b = q('[data-tp]'))) { const ord = ['home', 'list', 'stats', 'me'], from = ord.indexOf(TP), to = ord.indexOf(b.dataset.tp); if (from === to && !TT) return; TANIM = TT ? 'back' : to > from ? 'next' : 'prev'; TP = b.dataset.tp; TT = null; renderTech(); window.scrollTo(0, 0); return; }
   if ((b = q('[data-tkf]'))) { TKF = b.dataset.tkf; renderTech(); return; }
-  if ((b = q('[data-tt]'))) { UPD = { photo: null, loc: null }; draft = ''; techTicket(b.dataset.tt); window.scrollTo(0, 0); return; }
+  if ((b = q('[data-tt]'))) { TANIM = 'open'; UPD = { photo: null, loc: null }; draft = ''; techTicket(b.dataset.tt); window.scrollTo(0, 0); return; }
   if (e.target.closest('.dlg')) return;
   if ((b = q('[data-tmapt]'))) { const t = DB.tickets.find(x => x.id === TT); if (t && t.updates.some(u => u.loc)) return ticketMap(t); window.open('https://www.google.com/maps/search/' + encodeURIComponent(t ? t.sub.area : ''), '_blank'); return; }
   if (!(b = q('[data-t]'))) return; const a = b.dataset.t, t = DB.tickets.find(x => x.id === TT);
@@ -96,7 +96,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') r
   if (a === 'resume') { delete t.postponed; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: 'استؤنف العمل على التذكرة' }); await save(); toast('عدت للعمل على التذكرة', 'ok'); techTicket(TT); return restoreText(); }
   if (a === 'claim') { if (!t || t.techId) return toast('استلمها فني آخر', 'bad'); if (!(await ask({ title: `استلام التذكرة #${t.no}`, text: `${esc(t.sub.name)} · ${esc(t.sub.area)}<br>ستصبح التذكرة باسمك وتختفي من بقية الفنيين.`, tone: 'brand', icon: 'tk', ok: 'استلام التذكرة' }))) return; t.techId = ME.id; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: `استلم ${ME.name} التذكرة` }); await save(); toast('أصبحت التذكرة باسمك', 'ok'); return techTicket(TT); }
   if (a === 'punch') return punch();
-  if (a === 'back') { TT = null; return renderTech(); }
+  if (a === 'back') { TANIM = 'back'; TT = null; return renderTech(); }
   if (a === 'photo') { if (!t) return; try { const r = await openCam({ no: t.no, tech: ME.name, place: `${t.sub.name} — ${t.sub.area}` }); if (!r) return; UPD.photo = r.photo; UPD.loc = r.loc; toast('أرفقت الصورة مع الموقع', 'ok'); techTicket(TT); return restoreText(); }
     catch (x) { if (x && x.name === 'NotAllowedError') toast('اسمح للتطبيق باستخدام الكاميرا، أو التقط الصورة من كاميرا الهاتف', 'bad'); return $('#phF').click(); } }
   if (a === 'rmphoto') { UPD.photo = null; techTicket(TT); return restoreText(); }
@@ -127,3 +127,8 @@ function mySpeed() { const d = new Date(), mk = monthKey(d), pv = monthKey(new D
    ${c.avg ? `<div class="spd-v"><b>${durTxt(c.avg)}</b>${lvl ? `<span class="bdg plain" style="background:color-mix(in srgb,${lvl[1]} 14%,transparent);color:${lvl[1]}">${lvl[0]}</span>` : ''}</div>
    ${diff !== null ? `<div class="spd-t" style="color:${diff >= 0 ? 'var(--ok)' : 'var(--bad)'}">${diff >= 0 ? '▲ أسرع' : '▼ أبطأ'} بنسبة <span class="num">${Math.abs(diff)}%</span> من الشهر الماضي (${durTxt(p.avg)})</div>` : ''}
    <div class="spd-g"><div><small>أسرع تذكرة</small><b>${durTxt(c.fast)}</b></div><div><small>أبطأ تذكرة</small><b>${durTxt(c.slow)}</b></div><div><small>حلت من أول مرة</small><b class="num">${q}%</b></div></div>` : `<p class="hint" style="margin-top:10px">يظهر متوسطك بعد إغلاق أول تذكرة لك هذا الشهر.</p>`}</div>`; }
+
+/* حركة الانتقال بين الصفحات: تُطبق فقط عند ضغط الفني، لا عند تحديث البيانات */
+new MutationObserver(() => { if (!TANIM) return; const k = TANIM; TANIM = ''; const el = document.querySelector('#tapp .tsheet, #tapp .tpage'); const hd = document.querySelector('#tapp .th h2, #tapp .th p');
+  if (el) { el.classList.remove('tv-next', 'tv-prev', 'tv-open', 'tv-back'); void el.offsetWidth; el.classList.add('tv-' + k); }
+  document.querySelectorAll('#tapp .th h2, #tapp .th p, #tapp .tdh').forEach(h => { h.classList.add('tv-fade'); }); }).observe(document.getElementById('root'), { childList: true });
