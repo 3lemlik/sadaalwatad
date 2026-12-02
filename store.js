@@ -1,0 +1,89 @@
+/* ===== الربط بقاعدة البيانات (Firebase) =====
+   البيانات تبقى بنفس شكل DB في الذاكرة، والحفظ يرسل فقط ما تغيّر. */
+const DOMAIN = 'sadaalwatad.app';
+const emailOf = u => String(u).trim().toLowerCase() + '@' + DOMAIN;
+const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log'];
+const DELETABLE = ['tickets', 'ded'];
+const PHC = {};
+let FBA = null, AUTH = null, FS = null;
+
+const stable = v => { if (v === null || typeof v !== 'object') return JSON.stringify(v); if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']'; return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'; };
+const clean = o => JSON.parse(JSON.stringify(o));
+
+const STORE = {
+  known: {}, knownSet: '', unsubs: [], ready: false, rTimer: 0,
+  init() {
+    if (!window.FB_CONFIG || !window.firebase) return false;
+    FBA = firebase.initializeApp(FB_CONFIG); AUTH = firebase.auth(); FS = firebase.firestore();
+    try { FS.enablePersistence({ synchronizeTabs: true }).catch(() => { }); } catch (e) { }
+    return true;
+  },
+  reset() { this.unsubs.forEach(u => u()); this.unsubs = []; this.known = {}; this.knownSet = ''; this.ready = false; COLS.forEach(c => DB[c] = []); },
+  /* يستقبل التغييرات ويحدّث العناصر في مكانها حتى تبقى المراجع المفتوحة صالحة */
+  apply(col, snap) {
+    const K = this.known[col] || (this.known[col] = {});
+    snap.docChanges().forEach(ch => {
+      const id = ch.doc.id, i = DB[col].findIndex(x => x.id === id);
+      if (ch.type === 'removed') { if (i > -1) DB[col].splice(i, 1); delete K[id]; return; }
+      const d = Object.assign(ch.doc.data(), { id });
+      if (i > -1) { const o = DB[col][i]; Object.keys(o).forEach(k => delete o[k]); Object.assign(o, d); } else DB[col].push(d);
+      K[id] = stable(d);
+    });
+    this.changed();
+  },
+  listen(col, q) { this.unsubs.push(q.onSnapshot(s => this.apply(col, s), e => this.err(e))); },
+  start(me) {
+    this.reset(); const now = Date.now(), D = 864e5, staff = me.role !== 'tech', c = n => FS.collection(n);
+    this.listen('users', c('users'));
+    this.unsubs.push(FS.doc('settings/main').onSnapshot(s => { if (s.exists) { DB.settings = Object.assign(DB.settings, s.data()); this.knownSet = stable(DB.settings); } this.changed(); }, e => this.err(e)));
+    if (staff) {
+      this.listen('tickets', c('tickets').where('at', '>=', now - 400 * D));
+      this.listen('att', c('att').where('day', '>=', dayKey(now - 100 * D)));
+      this.listen('alerts', c('alerts').where('at', '>=', now - 100 * D));
+      this.listen('ded', c('ded').where('at', '>=', now - 400 * D));
+      this.listen('log', c('log').orderBy('at', 'desc').limit(300));
+    } else {
+      ['tickets', 'att', 'alerts', 'ded'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
+    }
+  },
+  changed() { clearTimeout(this.rTimer); this.rTimer = setTimeout(() => window.onData && onData(), 250); },
+  err(e) { console.warn(e); if (e && e.code === 'permission-denied') { toast('لا تملك صلاحية الوصول، راجع المدير', 'bad'); } },
+  /* الحفظ: يقارن كل عنصر بآخر نسخة معروفة ويرسل المتغيّر فقط */
+  async save() {
+    if (!FS || !ME) return; const ops = [];
+    DB.tickets.forEach(t => (t.updates || []).forEach(u => { if (u.photo && u.photo.startsWith('data:')) { const pid = uid() + uid(); PHC[pid] = u.photo; ops.push(['set', 'photos/' + pid, { d: u.photo, tk: t.id, by: ME.id, at: Date.now() }]); u.photo = 'ph:' + pid; } }));
+    COLS.forEach(col => { const K = this.known[col] || (this.known[col] = {}), seen = {};
+      DB[col].forEach(o => { if (!o.id) o.id = uid() + uid(); seen[o.id] = 1; const s = stable(o); if (K[o.id] !== s) { ops.push(['set', col + '/' + o.id, clean(o)]); K[o.id] = s; } });
+      if (DELETABLE.includes(col)) Object.keys(K).forEach(id => { if (!seen[id]) { ops.push(['del', col + '/' + id]); delete K[id]; } }); });
+    const ss = stable(DB.settings); if (ss !== this.knownSet && ME.role === 'admin') { ops.push(['set', 'settings/main', clean(DB.settings)]); this.knownSet = ss; }
+    for (let i = 0; i < ops.length; i += 400) { const b = FS.batch(); ops.slice(i, i + 400).forEach(([k, p, d]) => k === 'set' ? b.set(FS.doc(p), d) : b.delete(FS.doc(p)));
+      try { await b.commit(); } catch (e) { console.warn(e); toast(e.code === 'permission-denied' ? 'لم يُحفظ التعديل: لا تملك الصلاحية' : 'تعذّر الحفظ، تحقق من الاتصال', 'bad'); } }
+  },
+  async nextNo() { const r = FS.doc('meta/counter'); return FS.runTransaction(async tx => { const s = await tx.get(r), n = (s.exists ? s.data().no : 1000) + 1; tx.set(r, { no: n }); return n; }); },
+  /* إنشاء حساب جديد دون تسجيل خروج المدير */
+  async createUser(user, pass, profile) {
+    const sec = firebase.apps.find(a => a.name === 'sec') || firebase.initializeApp(FB_CONFIG, 'sec');
+    const cr = await sec.auth().createUserWithEmailAndPassword(emailOf(user), pass); const id = cr.user.uid; await sec.auth().signOut();
+    const u = Object.assign({}, profile, { id, user: user.toLowerCase() }); DB.users.push(u); await this.save(); return u;
+  },
+  async setupDone() { try { const s = await FS.doc('meta/setup').get(); return s.exists; } catch (e) { return true; } },
+  async setup(name, user, pass) { this.busy = true;
+    try { const cr = await AUTH.createUserWithEmailAndPassword(emailOf(user), pass), id = cr.user.uid, b = FS.batch();
+    b.set(FS.doc('users/' + id), { id, name, role: 'admin', user: user.toLowerCase(), phone: '' });
+    b.set(FS.doc('meta/setup'), { at: Date.now(), by: id }); await b.commit();
+    const b2 = FS.batch(); b2.set(FS.doc('settings/main'), clean(DB.settings)); await b2.commit(); }
+    catch (e) { if (AUTH.currentUser) { try { await AUTH.currentUser.delete(); } catch (x) { } } this.busy = false; throw e; }
+    this.busy = false; authed(AUTH.currentUser);
+  },
+  async changePass(oldP, newP) { const u = AUTH.currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oldP)); await u.updatePassword(newP); }
+};
+
+/* الصور تُحفظ منفصلة وتُجلب عند العرض */
+const phId = p => p && p.startsWith('ph:') ? p.slice(3) : '';
+const PH_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
+function phSrc(p) { if (!p) return ''; const id = phId(p); if (!id) return p; if (PHC[id]) return PHC[id];
+  if (PHC[id] !== 0) { PHC[id] = 0; FS.doc('photos/' + id).get().then(s => { if (!s.exists) return; PHC[id] = s.data().d; $$(`img[data-phid="${id}"]`).forEach(i => i.src = PHC[id]); }).catch(() => { delete PHC[id]; }); }
+  return PH_BLANK; }
+const phImg = p => `<img src="${phSrc(p)}" data-phid="${phId(p)}" data-zoom alt="">`;
+
+const AUTH_ERR = c => ({ 'auth/wrong-password': 'بيانات الدخول غير صحيحة', 'auth/user-not-found': 'بيانات الدخول غير صحيحة', 'auth/invalid-credential': 'بيانات الدخول غير صحيحة', 'auth/invalid-login-credentials': 'بيانات الدخول غير صحيحة', 'auth/invalid-email': 'اسم المستخدم غير صالح', 'auth/too-many-requests': 'محاولات كثيرة، حاول بعد قليل', 'auth/network-request-failed': 'لا يوجد اتصال بالإنترنت', 'auth/email-already-in-use': 'اسم المستخدم مستخدم مسبقاً', 'auth/weak-password': 'كلمة المرور قصيرة، 6 أحرف على الأقل' }[c] || 'حدث خطأ، حاول مرة أخرى');

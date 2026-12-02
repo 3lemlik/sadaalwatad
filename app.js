@@ -1,0 +1,123 @@
+'use strict';
+/* ===== أدوات ===== */
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const pad = n => String(n).padStart(2, '0');
+const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const MON = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const DAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const RI = x => '\u2067' + x + '\u2069';
+const h12 = (h, m) => { const ap = h < 12 ? 'ص' : 'م', hh = h % 12 || 12; return RI(`${hh}:${pad(m)} ${ap}`); };
+const hm = t => { const d = new Date(t); return h12(d.getHours(), d.getMinutes()); };
+const t12 = s => { const [h, m] = String(s || '00:00').split(':').map(Number); return h12(h, m); };
+const dfmt = t => { const d = new Date(t), n = new Date(); if (dayKey(t) === dayKey(n)) return 'اليوم ' + hm(t); const y = new Date(n); y.setDate(y.getDate() - 1); if (dayKey(t) === dayKey(y)) return 'أمس ' + hm(t); return `${d.getDate()} ${MON[d.getMonth()]} ${hm(t)}`; };
+const since = t => { const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'الآن'; if (m < 60) return `منذ ${m} دقيقة`; const h = Math.round(m / 60); if (h < 24) return `منذ ${h} ساعة`; return `منذ ${Math.round(h / 24)} يوم`; };
+const durTxt = ms => { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return RI(h ? `${h} س و${m % 60} د` : `${m} د`); };
+const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('');
+const fmtN = n => Math.round(n || 0).toLocaleString('en-US');
+let toastT; function toast(m, k = '') { const t = $('#toast'); t.textContent = m; t.className = 'show ' + k; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 2800); }
+const distM = (a, b) => { const R = 6371000, r = x => x * Math.PI / 180, dLa = r(b.lat - a.lat), dLo = r(b.lng - a.lng), s = Math.sin(dLa / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(s)); };
+const mapUrl = l => `https://maps.google.com/?q=${l.lat},${l.lng}`;
+
+/* ===== البيانات ===== */
+const STATUS = { open: ['مفتوحة', 'open'], prog: ['قيد العمل', 'prog'], res: ['بانتظار التأكيد', 'res'], closed: ['مغلقة', 'closed'] };
+const FAULT = { device: ['جهاز المشترك', 'i-phone'], router: ['الراوتر', 'i-router'], fiber: ['الكيبل الضوئي', 'i-fiber'], prov: ['المزوّد', 'i-globe'] };
+const TYPES = ['انقطاع الخدمة', 'بطء الإنترنت', 'ضعف الإشارة', 'تبديل راوتر', 'قطع كيبل', 'نصب جديد', 'نقل خط', 'أخرى'];
+let DB = { users: [], tickets: [], att: [], alerts: [], ded: [], log: [], settings: { office: { lat: 0, lng: 0, radius: 150, set: false }, repeatDays: 30, ticketVal: 0 } };
+const save = () => STORE.save();
+const U = id => DB.users.find(u => u.id === id) || { name: 'غير مسند', id: '' };
+const techs = () => DB.users.filter(u => u.role === 'tech' && !u.off);
+const logA = (text) => { DB.log.unshift({ id: uid() + uid(), at: Date.now(), by: ME && ME.id, text }); };
+
+/* ===== الحسابات ===== */
+const monthKey = t => dayKey(t).slice(0, 7);
+function techStats(tid, mk = monthKey(Date.now())) {
+  const T = DB.tickets.filter(t => t.techId === tid), inM = t => monthKey(t.at) === mk;
+  const closed = T.filter(t => t.status === 'closed' && !t.noCount && monthKey(t.closedAt) === mk).length;
+  const visits = T.reduce((a, t) => a + t.updates.filter(u => u.kind === 'arr' && monthKey(u.at) === mk && u.by === tid).length, 0);
+  const ded = DB.ded.filter(d => d.tid === tid && monthKey(d.at) === mk).reduce((a, d) => a + d.n, 0);
+  const A = DB.att.filter(a => a.tid === tid && a.day.slice(0, 7) === mk), u = U(tid), sh = u.shift || { start: '09:00', end: '17:00' };
+  const shiftMin = (() => { const [a, b] = sh.start.split(':').map(Number), [c, d] = sh.end.split(':').map(Number); return (c * 60 + d) - (a * 60 + b); })();
+  let work = 0, extra = 0, days = 0, late = 0; A.forEach(a => { if (!a.in) return; days++; const end = a.out ? a.out.at : (a.day === dayKey(Date.now()) ? Date.now() : a.in.at); const m = (end - a.in.at) / 6e4; work += m; extra += Math.max(0, m - shiftMin); const [h, mi] = sh.start.split(':').map(Number), s = new Date(a.in.at); if (s.getHours() * 60 + s.getMinutes() > h * 60 + mi + 10) late++; });
+  const absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && monthKey(x.at) === mk).length;
+  return { closed, visits, ded, net: Math.max(0, closed - ded), open: T.filter(t => t.status !== 'closed').length, workMin: work, extraMin: extra, days, late, absent, shiftMin, newM: T.filter(inM).length };
+}
+function repeats(sub, exceptId) { const d = DB.settings.repeatDays * 864e5, k = norm(sub.phone) || norm(sub.user) || norm(sub.serial);
+  if (!k) return []; return DB.tickets.filter(t => t.id !== exceptId && Date.now() - t.at < d && [norm(t.sub.phone), norm(t.sub.user), norm(t.sub.serial)].some(x => x && (x === norm(sub.phone) || x === norm(sub.user) || x === norm(sub.serial)))).sort((a, b) => b.at - a.at); }
+const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, '');
+const attToday = tid => DB.att.find(a => a.tid === tid && a.day === dayKey(Date.now()));
+
+/* ===== الأيقونات ===== */
+const ICONS = { dash: 'M3 13h8V3H3zM13 21h8V11h-8zM13 3v6h8V3zM3 21h8v-6H3z', tk: 'M4 7a2 2 0 012-2h12a2 2 0 012 2v3a2 2 0 000 4v3a2 2 0 01-2 2H6a2 2 0 01-2-2v-3a2 2 0 000-4zM10 5v14', users: 'M16 20v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 11a4 4 0 100-8 4 4 0 000 8M22 20v-1a4 4 0 00-3-3.9M16 3.1a4 4 0 010 7.8', clock: 'M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18', rep: 'M4 19V9M10 19V5M16 19v-7M22 19H2', gear: 'M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z',
+  plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', srch: 'M11 18a7 7 0 110-14 7 7 0 010 14zM21 21l-5-5', bell: 'M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9M10 21a2 2 0 004 0', moon: 'M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z', sun: 'M12 17a5 5 0 100-10 5 5 0 000 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4', out: 'M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9', menu: 'M3 6h18M3 12h18M3 18h18',
+  pin: 'M12 22s7-6.2 7-12a7 7 0 10-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5', cam: 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7', ck: 'M5 12.5l4.5 4.5L19 7.5', alert: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z', phone: 'M7 2h10a1 1 0 011 1v18a1 1 0 01-1 1H7a1 1 0 01-1-1V3a1 1 0 011-1zM11 18h2', router: 'M3 14h18v6H3zM7 17h.01M11 17h.01M8 10a6 6 0 018 0M5.5 7.5a10 10 0 0113 0', fiber: 'M12 21V10M8 5l4 5 4-5M6 3l6 7 6-7M9 21h6', globe: 'M12 21a9 9 0 100-18 9 9 0 000 18zM3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18',
+  call: 'M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2', back: 'M9 6l6 6-6 6', minus: 'M5 12h14', home: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z', user: 'M20 21v-1a5 5 0 00-5-5H9a5 5 0 00-5 5v1M12 11a4 4 0 100-8 4 4 0 000 8', fp: 'M12 11v3M8 9a4 4 0 018 0v4a8 8 0 01-1 4M6 13V9a6 6 0 0110.5-4M4 16c.5-1 1-2 1-3M12 18v3M9 21c1-2 1.5-4 1.5-7', dl: 'M12 4v11M7 10l5 5 5-5M5 20h14', edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14', lock: 'M6 11h12v10H6zM8 11V7a4 4 0 018 0v4', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6', swap: 'M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7' };
+const ic = (n, c = '') => `<svg class="ic ${c}" viewBox="0 0 24 24"><path d="${ICONS[n] || ''}"/></svg>`;
+
+/* ===== الجلسة والسمة ===== */
+let ME = null;
+const theme = localStorage.getItem('sat_theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+document.documentElement.dataset.theme = theme;
+function toggleTheme() { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('sat_theme', t); }
+function logo(cls = '', full = false) { const f = full ? 'full' : 'mark'; return `<img class="logo-l ${cls}" src="${f}.png" alt="صدى الوتد"><img class="logo-d ${cls}" src="${f}-d.png" alt="صدى الوتد">`; }
+function boot() {
+  if (!STORE.init()) return msgScreen('النظام غير مهيأ', 'لم تُضبط إعدادات قاعدة البيانات بعد.');
+  msgScreen('', '', true);
+  AUTH.onAuthStateChanged(authed); }
+async function authed(fu) { if (STORE.busy) return;
+    if (!fu) { STORE.reset(); ME = null; stopWatch(); return (await STORE.setupDone()) ? renderLogin() : renderSetup(); }
+    try { const d = await FS.doc('users/' + fu.uid).get(); if (!d.exists || d.data().off) { await AUTH.signOut(); return renderLogin(d.exists ? 'هذا الحساب موقوف، راجع المدير' : 'الحساب غير مسجّل في النظام'); }
+      ME = Object.assign(d.data(), { id: fu.uid }); STORE.start(ME); ME.role === 'tech' ? renderTech() : renderDesk(); }
+    catch (e) { console.warn(e); msgScreen('تعذّر الاتصال', 'تحقق من الإنترنت ثم أعد المحاولة.'); } }
+function msgScreen(t, p, load) { $('#root').innerHTML = `<div class="msgs">${load ? '<div class="spin"></div>' : `<img src="mark.png" alt=""><h2>${t}</h2><p>${p}</p><button class="btn grad" onclick="location.reload()">إعادة المحاولة</button>`}</div>`; }
+/* عند وصول أي تغيير من قاعدة البيانات */
+function onData() { if (!ME) return; const n = DB.users.find(u => u.id === ME.id); if (n) { if (n.off) return AUTH.signOut(); ME = n; }
+  if (document.querySelector('.mdl,.drw-wrap,.lb') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { window.__dirty = 1; return; }
+  window.__dirty = 0; const y = window.scrollY; if (ME.role === 'tech') { TT ? techTicket(TT) : renderTech(); } else renderPageOrDesk(); window.scrollTo(0, y); }
+setInterval(() => { if (window.__dirty) onData(); }, 3000);
+function renderPageOrDesk() { renderDesk(); }
+
+/* ===== تسجيل الدخول ===== */
+function renderLogin(err) { const y = new Date().getFullYear(); $('#root').innerHTML = `<div id="login">
+  <aside class="lg-side"><div class="lg-brand"><img src="mark-d.png" alt=""><div><b>صدى الوتد</b><small>لحلول التقنية والطاقة</small></div></div>
+   <div class="lg-copy"><span class="lg-pill">${ic('tk')}نظام إدارة الصيانة والفنيين</span><h2>كل تذكرة موثّقة،<br>وكل فني في مكانه الصحيح.</h2><p>متابعة الأعطال من لحظة البلاغ حتى التأكد من حلّها، مع حضور مرتبط بموقع المكتب وتقارير شهرية جاهزة.</p></div>
+   <div class="lg-mock" aria-hidden="true">
+    <div class="mk mk1"><div class="mk-h"><span class="num">#1024</span><span class="mk-b ok">تم الحل</span></div><b>انقطاع الخدمة</b><small>حي العسكري · الكيبل الضوئي</small><div class="mk-sig"><span class="num">-19.7</span> dBm <i></i></div></div>
+    <div class="mk mk2"><span class="mk-ic">${ic('fp')}</span><div><b>تسجيل الحضور</b><small>ضمن نطاق المكتب · <span class="num">08:57</span></small></div><span class="mk-ck">${ic('ck')}</span></div>
+    <div class="mk mk3"><small>إنجاز الشهر</small><div class="mk-bars"><i style="height:46%"></i><i style="height:72%"></i><i style="height:58%"></i><i style="height:90%"></i><i style="height:64%"></i><i style="height:80%"></i></div></div>
+   </div>
+   <div class="lg-foot">© ${y} صدى الوتد. جميع الحقوق محفوظة.</div></aside>
+  <main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
+   <div class="lg-box"><div class="lgo">${logo('', true)}</div><h1>مرحباً بعودتك</h1><p>سجّل الدخول للوصول إلى لوحة الصيانة</p>
+   <form class="lg-form" id="lgF" autocomplete="on"><div class="fld"><label>اسم المستخدم</label><div class="inp-ic">${ic('user')}<input class="inp" id="lgU" autocomplete="username" autocapitalize="off" dir="auto" placeholder="أدخل اسم المستخدم"></div></div>
+   <div class="fld"><label>كلمة المرور</label><div class="inp-ic">${ic('lock')}<input class="inp" id="lgP" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" class="eye" data-eye title="إظهار كلمة المرور">${ic('eye')}</button></div></div>
+   <label class="rem"><input type="checkbox" id="lgR" checked> تذكّرني على هذا الجهاز</label>
+   <button class="btn grad lg blk">تسجيل الدخول</button><div class="lg-err" id="lgE">${err || ''}</div></form>
+   <div class="foot">© ${y} صدى الوتد لحلول التقنية والطاقة</div></div></main></div>`;
+  $('#lgF').onsubmit = async e => { e.preventDefault(); const u = $('#lgU').value.trim().toLowerCase(), p = $('#lgP').value, btn = $('#lgF .btn'); if (!u || !p) return;
+    btn.disabled = true; btn.textContent = 'جارٍ التحقق…';
+    try { await AUTH.setPersistence($('#lgR').checked ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); await AUTH.signInWithEmailAndPassword(emailOf(u), p); }
+    catch (x) { btn.disabled = false; btn.textContent = 'تسجيل الدخول'; $('#lgE').textContent = AUTH_ERR(x.code); $('#lgP').value = ''; $('.lg-box').classList.remove('shake'); void $('.lg-box').offsetWidth; $('.lg-box').classList.add('shake'); } };
+  $('[data-eye]').onclick = () => { const i = $('#lgP'); i.type = i.type === 'password' ? 'text' : 'password'; };
+  $('[data-ltheme]').onclick = () => { toggleTheme(); renderLogin(); };
+}
+function logout() { stopWatch(); AUTH.signOut(); }
+/* الإعداد الأول: إنشاء حساب المدير */
+function renderSetup() { $('#root').innerHTML = `<div id="login" class="setup"><main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
+  <div class="lg-box"><div class="lgo">${logo('', true)}</div><h1>إعداد النظام</h1><p>أنشئ حساب المدير العام. هذه الخطوة تظهر مرة واحدة فقط.</p>
+  <form class="lg-form" id="stF"><div class="fld"><label>الاسم الكامل</label><div class="inp-ic">${ic('user')}<input class="inp" id="stN" placeholder="اسم المدير"></div></div>
+  <div class="fld"><label>اسم المستخدم (بالأحرف الإنكليزية)</label><div class="inp-ic">${ic('user')}<input class="inp" id="stU" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="admin"></div></div>
+  <div class="fld"><label>كلمة المرور</label><div class="inp-ic">${ic('lock')}<input class="inp" id="stP" type="password" autocomplete="new-password" placeholder="6 أحرف على الأقل"></div></div>
+  <div class="fld"><label>تأكيد كلمة المرور</label><div class="inp-ic">${ic('lock')}<input class="inp" id="stP2" type="password" autocomplete="new-password"></div></div>
+  <button class="btn grad lg blk">إنشاء الحساب والدخول</button><div class="lg-err" id="lgE"></div></form></div></main></div>`;
+  $('[data-ltheme]').onclick = () => { toggleTheme(); renderSetup(); };
+  $('#stF').onsubmit = async e => { e.preventDefault(); const n = $('#stN').value.trim(), u = $('#stU').value.trim().toLowerCase(), p = $('#stP').value, er = t => $('#lgE').textContent = t;
+    if (!n || !u || !p) return er('أكمل جميع الحقول'); if (!USER_RE.test(u)) return er('اسم المستخدم بالأحرف الإنكليزية والأرقام فقط'); if (p.length < 6) return er('كلمة المرور 6 أحرف على الأقل'); if (p !== $('#stP2').value) return er('كلمتا المرور غير متطابقتين');
+    const b = $('#stF .btn'); b.disabled = true; b.textContent = 'جارٍ الإنشاء…'; try { await STORE.setup(n, u, p); } catch (x) { console.warn(x); b.disabled = false; b.textContent = 'إنشاء الحساب والدخول'; er(x.code ? AUTH_ERR(x.code) : 'تعذّر الإنشاء، تأكد من نشر قواعد الحماية'); } }; }
+const USER_RE = /^[a-z0-9._-]{3,30}$/;
+/* تغيير كلمة المرور للحساب الحالي */
+function passSheet() { const m = modal('تغيير كلمة المرور', `<div class="fld"><label>كلمة المرور الحالية</label><input class="inp" id="cpO" type="password" autocomplete="current-password"></div><div class="fld"><label>كلمة المرور الجديدة</label><input class="inp" id="cpN" type="password" autocomplete="new-password" placeholder="6 أحرف على الأقل"></div>`, `<button class="btn grad" data-ok>حفظ</button><button class="btn sec" data-close>إلغاء</button>`);
+  m.querySelector('[data-ok]').onclick = async () => { const o = $('#cpO').value, n = $('#cpN').value; if (n.length < 6) return toast('كلمة المرور 6 أحرف على الأقل', 'bad');
+    try { await STORE.changePass(o, n); m.remove(); toast('تم تغيير كلمة المرور', 'ok'); } catch (x) { toast(AUTH_ERR(x.code), 'bad'); } }; }
+

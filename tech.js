@@ -1,0 +1,85 @@
+/* ===== تطبيق الفني ===== */
+let TP = 'home', TT = null, TKF = 'active', WATCH = null, LOCBAD = 0;
+function renderTech() { if (TT) return techTicket(TT);
+  const a = attToday(ME.id), mine = DB.tickets.filter(t => t.techId === ME.id), act = mine.filter(t => t.status !== 'closed'), s = techStats(ME.id);
+  const on = a && a.in && !a.out, h = new Date().getHours();
+  let body = '';
+  if (TP === 'home') body = `<div class="card att-card"><div class="row"><div style="flex:1"><div class="st">${on ? 'في الدوام منذ ' + hm(a.in.at) : a && a.out ? 'انتهى دوامك اليوم' : 'لم تسجّل حضورك بعد'}</div><div class="clk num" id="tClk">${hm(Date.now())}</div></div>
+     ${a && a.out ? `<span class="bdg closed">${durTxt(a.out.at - a.in.at)}</span>` : `<button class="btn ${on ? 'sec' : 'grad'} lg" data-t="punch">${ic('fp')}${on ? 'تسجيل الانصراف' : 'تسجيل الحضور'}</button>`}</div>
+     ${LOCBAD && on ? `<div class="warnbox" style="margin-top:12px;background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)">${ic('alert')}<div><b style="color:var(--bad)">خدمة الموقع متوقفة</b><span class="hint">لن يُحتسب دوامك حتى تعيد تفعيلها، وقد أُبلغت الإدارة.</span></div></div>` : ''}
+     <div class="att-steps"><div><b>${t12((ME.shift || {}).start || '09:00')}</b>بداية الدوام</div><div><b>${t12((ME.shift || {}).end || '17:00')}</b>نهاية الدوام</div><div><b class="num">${on ? durTxt(Date.now() - a.in.at) : a && a.out ? durTxt(a.out.at - a.in.at) : '—'}</b>مدة اليوم</div></div></div>
+    <div class="stat3"><div><b class="num">${act.length}</b><small>تذاكر نشطة</small></div><div><b class="num">${s.net}</b><small>صافي الشهر</small></div><div><b class="num">${s.visits}</b><small>زيارات الشهر</small></div></div>
+    <div class="tsec"><h3>تذاكري النشطة</h3><small>${act.length ? 'الأحدث أولاً' : ''}</small></div>${act.length ? act.sort((x, y) => (y.prio === 'urgent') - (x.prio === 'urgent') || y.at - x.at).map(tkCard).join('') : `<div class="card empty">لا توجد تذاكر مسندة إليك حالياً.</div>`}`;
+  else if (TP === 'list') { const L = mine.filter(t => TKF === 'active' ? t.status !== 'closed' : t.status === 'closed').sort((x, y) => y.at - x.at); body = `<div class="seg" style="align-self:flex-start"><button data-tkf="active" class="${TKF === 'active' ? 'on' : ''}">النشطة</button><button data-tkf="closed" class="${TKF === 'closed' ? 'on' : ''}">المغلقة</button></div>${L.length ? L.map(tkCard).join('') : '<div class="card empty">لا توجد تذاكر.</div>'}`; }
+  else if (TP === 'stats') { body = `<div class="card card-b"><div class="hint">${MON[new Date().getMonth()]} ${new Date().getFullYear()}</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><b class="num" style="font-size:40px;color:var(--brand)">${s.net}</b><span class="hint">تذكرة صافية</span></div><div class="hint">مغلقة <span class="num">${s.closed}</span> · مخصومة <span class="num">${s.ded}</span></div></div>
+    <div class="stat3"><div><b class="num">${s.days}</b><small>أيام الحضور</small></div><div><b class="num">${Math.round(s.workMin / 60)}</b><small>ساعات الدوام</small></div><div><b class="num" style="color:var(--ok)">${(s.extraMin / 60).toFixed(1)}</b><small>ساعات إضافية</small></div></div>
+    <div class="stat3"><div><b class="num">${s.visits}</b><small>زيارات</small></div><div><b class="num" style="color:var(--warn)">${s.late}</b><small>مرات التأخير</small></div><div><b class="num" style="color:var(--bad)">${s.absent}</b><small>غياب</small></div></div>
+    ${DB.ded.filter(d => d.tid === ME.id).length ? `<div class="card"><div class="card-h"><h3>الخصومات</h3></div>${DB.ded.filter(d => d.tid === ME.id).map(d => `<div class="lrow"><span>${esc(d.reason)}</span><span class="sp"></span><b class="num" style="color:var(--bad)">-${d.n}</b></div>`).join('')}</div>` : ''}`; }
+  else body = `<div class="card prof"><span class="av">${esc(initials(ME.name))}</span><div><b style="font-size:17px">${esc(ME.name)}</b><div class="hint num">${esc(ME.phone)}</div><div class="hint">فني صيانة</div></div></div>
+    <div class="card"><button class="lrow" data-t="theme">${ic('moon')}<span>الوضع الداكن</span><span class="sp"></span><span class="tgl ${document.documentElement.dataset.theme === 'dark' ? 'on' : ''}"></span></button><button class="lrow" data-t="pass">${ic('lock')}<span>تغيير كلمة المرور</span></button><button class="lrow" data-t="logout" style="color:var(--bad)">${ic('out')}<span>تسجيل الخروج</span></button></div>
+    <p class="hint" style="text-align:center">صدى الوتد لحلول التقنية والطاقة</p>`;
+  const msg = TP === 'home' ? (act.length ? `لديك ${act.length} ${act.length > 2 && act.length < 11 ? 'تذاكر' : 'تذكرة'} بانتظارك` : 'لا توجد تذاكر بانتظارك') : { list: 'تذاكري', stats: 'إنجازي هذا الشهر', me: 'حسابي' }[TP];
+  $('#root').innerHTML = `<div id="tapp"><header class="th"><div class="thr"><div class="wm"><img src="mark.png" alt="">صدى الوتد</div><button class="ib" data-t="theme">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button></div>
+   <h2>${TP === 'home' ? (h < 12 ? 'صباح الخير' : 'مساء الخير') + '، ' + esc(ME.name.split(' ')[0]) : msg}</h2><p>${TP === 'home' ? msg : `${DAYS[new Date().getDay()]}، ${new Date().getDate()} ${MON[new Date().getMonth()]}`}</p></header>
+   <div class="tsheet">${body}</div>
+   <nav class="tnav">${[['home', 'home', 'الرئيسية'], ['list', 'tk', 'تذاكري'], ['stats', 'rep', 'إنجازي'], ['me', 'user', 'حسابي']].map(([k, i, n]) => `<button data-tp="${k}" class="${TP === k ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('')}</nav></div>`;
+  if (on) startWatch(); }
+function tkCard(t) { const last = t.updates[t.updates.length - 1];
+  return `<button class="tk" data-tt="${t.id}"><div class="r1"><span class="tno num">#${t.no}</span><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${t.prio === 'urgent' ? '<span class="bdg urg plain">عاجلة</span>' : ''}<span class="sp"></span><small class="hint">${since(last.at)}</small></div><b>${esc(t.sub.name)}</b><div class="meta"><span>${ic('alert')}${esc(t.type)}</span><span>${ic('pin')}${esc(t.sub.area)}</span></div></button>`; }
+setInterval(() => { const c = $('#tClk'); if (c) c.textContent = hm(Date.now()); }, 15000);
+
+/* الموقع */
+function getLoc() { return new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('المتصفح لا يدعم تحديد الموقع'));
+  navigator.geolocation.getCurrentPosition(p => res({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy) }), e => rej(new Error(e.code === 1 ? 'يجب السماح للتطبيق باستخدام الموقع' : 'تعذّر تحديد موقعك، تأكد من تفعيل خدمة الموقع')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); }); }
+function startWatch() { if (WATCH !== null || !navigator.geolocation) return; WATCH = navigator.geolocation.watchPosition(() => { if (LOCBAD) { LOCBAD = 0; if (TP === 'home' && !TT) renderTech(); } }, e => { if (e.code === 1 || e.code === 2) locOff(); }, { enableHighAccuracy: false, maximumAge: 60000, timeout: 120000 }); }
+function stopWatch() { if (WATCH !== null && navigator.geolocation) navigator.geolocation.clearWatch(WATCH); WATCH = null; }
+function locOff() { if (LOCBAD) return; LOCBAD = Date.now(); const a = attToday(ME.id); if (!a || !a.in || a.out) return; if (!DB.alerts.some(x => x.tid === ME.id && x.status === 'pending' && dayKey(x.at) === dayKey(Date.now()))) { DB.alerts.push({ id: uid(), tid: ME.id, at: Date.now(), type: 'locoff', status: 'pending', note: 'أوقف خدمة الموقع أثناء الدوام' }); save(); } if (TP === 'home' && !TT) renderTech(); }
+async function punch() { const a = attToday(ME.id), out = a && a.in && !a.out; toast('جارٍ التحقق من موقعك…');
+  let loc; try { loc = await getLoc(); } catch (e) { return toast(e.message, 'bad'); }
+  const d = distM(loc, DB.settings.office); if (d > DB.settings.office.radius + Math.min(loc.acc || 0, 60)) return toast(`لا يمكن التسجيل خارج المكتب، أنت على بعد ${fmtN(d)} م`, 'bad');
+  if (out) { a.out = { at: Date.now(), loc }; stopWatch(); toast('تم تسجيل الانصراف، يعطيك العافية', 'ok'); } else { DB.att.push({ id: uid(), tid: ME.id, day: dayKey(Date.now()), in: { at: Date.now(), loc }, out: null }); LOCBAD = 0; toast('تم تسجيل الحضور', 'ok'); }
+  save(); renderTech(); }
+
+/* صفحة التذكرة للفني */
+let UPD = { photo: null, loc: null };
+function techTicket(id) { const t = DB.tickets.find(x => x.id === id); if (!t) { TT = null; return renderTech(); } TT = id; const arrived = t.updates.some(u => u.kind === 'arr' && u.by === ME.id && dayKey(u.at) === dayKey(Date.now()));
+  $('#root').innerHTML = `<div id="tapp"><div class="tdh"><button class="ib" data-t="back">${ic('back')}</button><h3>التذكرة <span class="num" style="color:var(--brand)">#${t.no}</span></h3><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span></div>
+   <div class="tpage" style="display:flex;flex-direction:column;gap:12px">
+   <div class="card card-b"><b style="font-size:18px">${esc(t.sub.name)}</b><div class="hint">${esc(t.sub.area)}</div><div style="display:flex;gap:8px;margin-top:12px"><a class="btn soft" href="tel:${esc(t.sub.phone)}" style="flex:1">${ic('call')}اتصال</a><a class="btn sec" href="https://maps.google.com/?q=${encodeURIComponent(t.sub.area)}" target="_blank" rel="noopener" style="flex:1">${ic('map')}الخريطة</a></div>
+    <dl class="kv" style="margin-top:14px"><dt>العطل</dt><dd>${esc(t.type)}${t.prio === 'urgent' ? ' <span class="bdg urg plain">عاجلة</span>' : ''}</dd><dt>الموضع</dt><dd>${FAULT[t.fault][0]}</dd><dt>اليوزر</dt><dd dir="ltr" style="text-align:right">${esc(t.sub.user || '—')}</dd><dt>السيريال</dt><dd dir="ltr" style="text-align:right">${esc(t.sub.serial || '—')}</dd></dl>${t.desc ? `<p style="margin-top:12px;font-size:14px;color:var(--ink2);background:var(--card2);padding:10px 12px;border-radius:10px">${esc(t.desc)}</p>` : ''}</div>
+   ${t.status === 'res' ? `<div class="warnbox" style="background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)">${ic('ck')}<div><b style="color:var(--ok)">بانتظار تأكيد المكتب</b><span class="hint">سيتواصل المكتب مع المشترك ويغلق التذكرة.</span></div></div>` : ''}
+   ${t.status !== 'closed' && t.status !== 'res' ? `${!arrived ? `<button class="btn grad lg blk" data-t="arrive">${ic('pin')}وصلت إلى موقع المشترك</button>` : ''}
+    <div class="card card-b upbox"><b>إضافة تحديث</b><textarea class="inp" id="uT" placeholder="اكتب ما قمت به أو ما لاحظته…"></textarea>
+     <div class="attach"><button data-t="photo" class="${UPD.photo ? 'on' : ''}">${ic('cam')}<span>${UPD.photo ? 'تم إرفاق صورة' : 'إرفاق صورة'}</span></button><button data-t="loc" class="${UPD.loc ? 'on' : ''}">${ic('pin')}<span>${UPD.loc ? 'تم إرفاق الموقع' : 'إرفاق الموقع'}</span></button></div>
+     ${UPD.photo ? `<div class="prev"><img src="${UPD.photo}" alt=""><button class="btn sec sm" data-t="rmphoto">إزالة</button></div>` : ''}
+     <p class="hint">لا يُحتسب أي تحديث دون صورة أو موقع.</p>
+     ${t.fault === 'fiber' || t.type === 'ضعف الإشارة' ? `<div class="grid2"><div class="fld"><label>الإشارة قبل (dBm)</label><input class="inp num" id="rB" inputmode="decimal" placeholder="-27.5" dir="ltr"></div><div class="fld"><label>الإشارة بعد (dBm)</label><input class="inp num" id="rA" inputmode="decimal" placeholder="-19.7" dir="ltr"></div></div>` : ''}
+     <div style="display:flex;gap:8px"><button class="btn sec" data-t="upd" style="flex:1">إرسال التحديث</button><button class="btn okb" data-t="solve" style="flex:1">${ic('ck')}تم حل المشكلة</button></div></div>` : ''}
+   ${t.rx ? sigCard(t.rx) : ''}
+   <div class="card card-b"><b style="display:block;margin-bottom:12px">سجل التذكرة</b><div class="tl">${t.updates.slice().reverse().map(u => `<div class="tli ${u.kind}"><div class="h"><b>${esc(U(u.by).name)}</b><small>${dfmt(u.at)}</small></div><p>${esc(u.text)}</p>${u.photo || u.loc ? `<div class="att">${u.photo ? phImg(u.photo) : ''}${u.loc ? `<span class="loc">${ic('pin')}موقع مرفق</span>` : ''}</div>` : ''}</div>`).join('')}</div></div></div>
+   <input type="file" id="phF" accept="image/*" capture="environment" class="hide"></div>`;
+  $('#phF').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { UPD.photo = await shrink(f); techTicket(id); restoreText(); } catch (x) { toast('تعذّرت قراءة الصورة', 'bad'); } }; }
+let draft = ''; const restoreText = () => { const el = $('#uT'); if (el) el.value = draft; };
+function shrink(file) { return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { const s = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', .62)); }; im.onerror = rej; im.src = u; }); }
+
+document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') return; const q = s => e.target.closest(s); let b;
+  if ((b = q('[data-zoom]'))) { const lb = document.createElement('div'); lb.className = 'lb'; lb.innerHTML = `<img src="${b.src}">`; lb.onclick = () => lb.remove(); document.body.appendChild(lb); return; }
+  if ((b = q('[data-tp]'))) { TP = b.dataset.tp; TT = null; renderTech(); window.scrollTo(0, 0); return; }
+  if ((b = q('[data-tkf]'))) { TKF = b.dataset.tkf; renderTech(); return; }
+  if ((b = q('[data-tt]'))) { UPD = { photo: null, loc: null }; draft = ''; techTicket(b.dataset.tt); window.scrollTo(0, 0); return; }
+  if (!(b = q('[data-t]'))) return; const a = b.dataset.t, t = DB.tickets.find(x => x.id === TT);
+  if ($('#uT')) draft = $('#uT').value;
+  if (a === 'theme') { toggleTheme(); return TT ? techTicket(TT) : renderTech(); }
+  if (a === 'logout') return logout();
+  if (a === 'pass') return passSheet();
+  if (a === 'punch') return punch();
+  if (a === 'back') { TT = null; return renderTech(); }
+  if (a === 'photo') return $('#phF').click();
+  if (a === 'rmphoto') { UPD.photo = null; techTicket(TT); return restoreText(); }
+  if (a === 'loc') { toast('جارٍ تحديد موقعك…'); try { UPD.loc = await getLoc(); toast('تم إرفاق الموقع', 'ok'); } catch (x) { toast(x.message, 'bad'); } techTicket(TT); return restoreText(); }
+  if (a === 'arrive') { toast('جارٍ تحديد موقعك…'); let loc; try { loc = await getLoc(); } catch (x) { return toast(x.message, 'bad'); } t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'arr', text: 'وصلت إلى موقع المشترك', loc }); if (t.status === 'open') t.status = 'prog'; save(); toast('سُجّلت الزيارة', 'ok'); techTicket(TT); return restoreText(); }
+  if (a === 'upd' || a === 'solve') { const txt = draft.trim(); if (!UPD.photo && !UPD.loc) return toast('أرفق صورة أو موقعاً قبل الإرسال', 'bad'); if (a === 'upd' && !txt) return toast('اكتب نص التحديث', 'bad');
+    let rx = null; const rb = $('#rB'), ra = $('#rA'); if (a === 'solve' && rb) { const B = parseFloat(rb.value), A = parseFloat(ra.value); if (isNaN(A)) return toast('أدخل قوة الإشارة بعد الإصلاح', 'bad'); rx = { b: isNaN(B) ? null : -Math.abs(B), a: -Math.abs(A) }; }
+    if (a === 'solve' && !confirm('تأكيد حل المشكلة؟ سيتحقق المكتب من المشترك قبل الإغلاق.')) return;
+    t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: a === 'solve' ? 'res' : 'note', text: txt || 'تم حل المشكلة', photo: UPD.photo, loc: UPD.loc }); if (rx) t.rx = rx; t.status = a === 'solve' ? 'res' : (t.status === 'open' ? 'prog' : t.status);
+    save(); UPD = { photo: null, loc: null }; draft = ''; toast(a === 'solve' ? 'أُرسل للمكتب لتأكيد الإغلاق' : 'أُرسل التحديث', 'ok'); techTicket(TT); } });

@@ -1,0 +1,66 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function uref() { return /databases/$(db)/documents/users/$(request.auth.uid); }
+    function me() { return get(uref()).data; }
+    function active() { return signed() && exists(uref()) && me().get('off', false) != true; }
+    function admin() { return active() && me().role == 'admin'; }
+    function staff() { return active() && me().role in ['admin', 'office']; }
+    function tech() { return active() && me().role == 'tech'; }
+    function own(d) { return d.tid == request.auth.uid; }
+
+    // الإعداد الأول: يُنشأ مرة واحدة مع حساب المدير
+    match /meta/setup {
+      allow read: if true;
+      allow create: if signed() && getAfter(uref()).data.role == 'admin';
+    }
+    match /meta/counter {
+      allow read, write: if staff();
+    }
+    match /settings/{d} {
+      allow read: if active();
+      allow write: if admin();
+    }
+    match /users/{uid} {
+      allow read: if active() || (signed() && request.auth.uid == uid);
+      allow create: if admin()
+        || (signed() && request.auth.uid == uid && request.resource.data.role == 'admin'
+            && !exists(/databases/$(db)/documents/meta/setup));
+      allow update: if admin() && !(request.auth.uid == uid && request.resource.data.get('off', false) == true);
+      allow delete: if false;
+    }
+    match /tickets/{id} {
+      allow read: if staff() || (tech() && resource.data.techId == request.auth.uid);
+      allow create: if staff();
+      allow update: if staff()
+        || (tech() && resource.data.techId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updates', 'status', 'rx'])
+            && request.resource.data.status in ['prog', 'res']);
+      allow delete: if admin();
+    }
+    match /att/{id} {
+      allow read: if staff() || (tech() && own(resource.data));
+      allow create, update: if staff() || (tech() && own(request.resource.data) && (resource == null || own(resource.data)));
+      allow delete: if admin();
+    }
+    match /alerts/{id} {
+      allow read: if staff() || (tech() && own(resource.data));
+      allow create: if staff() || (tech() && own(request.resource.data) && request.resource.data.status == 'pending');
+      allow update: if staff();
+      allow delete: if admin();
+    }
+    match /ded/{id} {
+      allow read: if staff() || (tech() && own(resource.data));
+      allow write: if admin();
+    }
+    match /log/{id} {
+      allow read: if staff();
+      allow create: if active();
+    }
+    match /photos/{id} {
+      allow read: if active();
+      allow create: if active() && request.resource.data.d.size() < 900000;
+    }
+  }
+}
