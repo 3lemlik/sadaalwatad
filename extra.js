@@ -81,19 +81,29 @@ function ticketMap(t) { const pts = t.updates.filter(u => u.loc).map((u, i) => (
   if (!pts.length) return toast('لا توجد مواقع مسجّلة لهذه التذكرة بعد'); mapView(`مواقع التذكرة #${t.no}`, pts, { office: false }); }
 
 /* ===== صورة موثّقة: الختم بالموقع والوقت على الصورة نفسها ===== */
+const LOGO_W = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'mark-d.png'; });
 function stampPhoto(file, loc, info) {
   return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image();
     im.onload = async () => { const s = Math.min(1, 1280 / Math.max(im.width, im.height)), W = Math.round(im.width * s), H = Math.round(im.height * s), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
       x.drawImage(im, 0, 0, W, H); URL.revokeObjectURL(u);
       try { await document.fonts.load('700 20px Almarai'); } catch (e) { }
-      const f = Math.max(13, Math.round(W / 46)), pad = Math.round(f * .9), lh = Math.round(f * 1.45), now = new Date();
-      const lines = [[`صدى الوتد · تذكرة #${info.no}`, 700, 1.12], [`${DAYS[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]} ${now.getFullYear()} · ${hm(now).replace(/[⁦-⁩]/g, '')}`, 400, 1],
-        [`الموقع: ${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}  (±${Math.round(loc.acc || 0)} م)`, 400, 1], [`الفني: ${info.tech}  ·  ${info.place}`, 400, 1]];
-      const bh = pad * 2 + lh * lines.length; const g = x.createLinearGradient(0, H - bh - pad * 2, 0, H); g.addColorStop(0, 'rgba(2,20,50,0)'); g.addColorStop(.35, 'rgba(2,20,50,.72)'); g.addColorStop(1, 'rgba(2,20,50,.88)');
-      x.fillStyle = g; x.fillRect(0, H - bh - pad * 2, W, bh + pad * 2);
-      x.fillStyle = '#018DE5'; x.fillRect(W - pad - 4, H - bh + pad * .4, 4, lh * lines.length - pad * .3);
-      x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'top'; x.shadowColor = 'rgba(0,0,0,.5)'; x.shadowBlur = 3;
-      lines.forEach(([t, w, k], i) => { x.font = `${w} ${Math.round(f * k)}px Almarai, Dubai, Tahoma, sans-serif`; x.fillStyle = i ? 'rgba(255,255,255,.92)' : '#fff'; x.fillText(t, W - pad - 14, H - bh + i * lh, W - pad * 2 - 14); });
+      const lg = await LOGO_W, now = new Date(), f = Math.max(12, Math.round(Math.min(W, H * 1.3) / 44)), pad = Math.round(f * .8), lh = Math.round(f * 1.5), m = Math.round(f * .9);
+      const head = [['صدى الوتد', 800, 1.25], ['لحلول التقنية والطاقة', 400, .8]];
+      const lines = [`الفني: ${info.tech}`, `${DAYS[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]} ${now.getFullYear()} · ${hm(now).replace(/[\u2066-\u2069]/g, '')}`, `\u2066${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}\u2069 · الدقة ${Math.round(loc.acc || 0)} م`, `تذكرة #${info.no} · ${info.place}`];
+      x.direction = 'rtl'; x.textBaseline = 'top';
+      const fnt = (w, k) => `${w} ${Math.round(f * k)}px Almarai, Dubai, Tahoma, sans-serif`; let tw = 0;
+      head.forEach(([t, w, k]) => { x.font = fnt(w, k); tw = Math.max(tw, x.measureText(t).width); });
+      lines.forEach(t => { x.font = fnt(400, 1); tw = Math.max(tw, x.measureText(t).width); });
+      const ls = Math.round(f * 2.6), bw = Math.min(W - m * 2, tw + pad * 2 + ls + pad), hh = Math.max(ls, Math.round(f * 1.25 + f * .8 * 1.4)), bh = pad + hh + Math.round(pad * .7) + 1 + Math.round(pad * .7) + lh * lines.length + pad * .4;
+      const bx = W - m - bw, by = m, rr = Math.round(f * .7);
+      x.save(); x.beginPath(); x.roundRect ? x.roundRect(bx, by, bw, bh, rr) : x.rect(bx, by, bw, bh); x.fillStyle = 'rgba(4,22,52,.68)'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = f; x.fill(); x.restore();
+      x.fillStyle = '#018DE5'; x.fillRect(bx + bw - 4, by + rr, 4, bh - rr * 2);
+      const R = bx + bw - pad - 4; let y = by + pad;
+      if (lg) { const lw = ls, lhh = Math.round(lg.height / lg.width * lw); x.drawImage(lg, R - lw, y + (hh - lhh) / 2, lw, lhh); }
+      x.textAlign = 'right'; let ty = y + (hh - (f * 1.25 + f * .8 * 1.4)) / 2;
+      x.fillStyle = '#fff'; x.font = fnt(800, 1.25); x.fillText(head[0][0], R - ls - pad * .7, ty); x.fillStyle = 'rgba(255,255,255,.7)'; x.font = fnt(400, .8); x.fillText(head[1][0], R - ls - pad * .7, ty + f * 1.4);
+      y += hh + Math.round(pad * .7); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(bx + pad, y, bw - pad * 2, 1); y += 1 + Math.round(pad * .7);
+      lines.forEach((t, i) => { x.font = fnt(i ? 400 : 700, 1); x.fillStyle = i ? 'rgba(255,255,255,.9)' : '#fff'; x.fillText(t, R, y + i * lh, bw - pad * 2); });
       res(c.toDataURL('image/jpeg', .7)); };
     im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('تعذّرت قراءة الصورة')); }; im.src = u; });
 }
