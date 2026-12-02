@@ -596,5 +596,32 @@ input.inp.num,input.inp[type=number],input.inp[type=date],input.inp[type=month],
 
 /* سحب الصفحة للأعلى والأسفل: بلا حواف زرقاء */
 html,body{overscroll-behavior-y:none}
-html:has(#tapp),body:has(#tapp){background:linear-gradient(180deg,#023F96 0,#023F96 40vh,var(--bg) 40vh,var(--bg) 100%) fixed;background-color:var(--bg)}
-html:has(#tapp) #root{background:var(--bg);min-height:100dvh}
+
+/* ===== رأس تطبيق الفني: خلفية فاتحة بنقشة ألياف، بدون بنر ===== */
+#tapp{position:relative;isolation:isolate}
+#tapp::before{content:"";position:absolute;inset:0 0 auto 0;height:360px;z-index:-1;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-width='1.2'%3E%3Cpath d='M-20 210 C 90 150 170 260 420 110' stroke='%230253AC' opacity='.3'/%3E%3Cpath d='M-20 240 C 110 190 190 290 420 150' stroke='%23018DE5' opacity='.26'/%3E%3Cpath d='M-20 180 C 70 120 230 220 420 60' stroke='%23018DE5' opacity='.22'/%3E%3Cpath d='M-20 270 C 130 230 240 310 420 200' stroke='%230253AC' opacity='.18'/%3E%3C/g%3E%3Cg fill='%23018DE5'%3E%3Ccircle cx='300' cy='118' r='3' opacity='.35'/%3E%3Ccircle cx='120' cy='196' r='2.4' opacity='.3'/%3E%3Ccircle cx='372' cy='84' r='2' opacity='.3'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat,radial-gradient(120% 80% at 85% 0%,color-mix(in srgb,#018DE5 14%,transparent),transparent 70%)}
+.th{background:transparent;color:var(--ink);padding:calc(14px + var(--sat)) 18px 10px;border-radius:0;overflow:visible}
+.th::after{display:none}
+.thr .ib{background:var(--card);border:1px solid var(--line);color:var(--ink2);box-shadow:0 2px 8px -4px rgba(2,50,134,.25)}
+.thr .wm{color:var(--ink)}.thr .wm img{filter:none}
+html[data-theme=dark] .thr .wm img{content:url(mark-d.png)}
+.th h2{font-size:22px;margin-top:14px;color:var(--ink)}.th p{opacity:1;color:var(--mute);font-size:13.5px}
+.tsheet{margin:6px 14px 0}
+.rules-b .dot{box-shadow:0 0 0 2px var(--card)}
+/* بطاقة الدوام: جزء علوي بلون الشركة وجزء سفلي أبيض */
+.att-card{padding:0;overflow:hidden;border:0;box-shadow:0 18px 40px -22px rgba(2,50,134,.55)}
+.att-top{position:relative;padding:18px 16px 16px;background:linear-gradient(135deg,#023286 0%,#0253AC 55%,#018DE5 100%);color:#fff;overflow:hidden}
+.att-top::after{content:"";position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300' preserveAspectRatio='none'%3E%3Cg fill='none' stroke-width='1.2'%3E%3Cpath d='M-20 210 C 90 150 170 260 420 110' stroke='%230253AC' opacity='.3'/%3E%3Cpath d='M-20 240 C 110 190 190 290 420 150' stroke='%23018DE5' opacity='.26'/%3E%3Cpath d='M-20 180 C 70 120 230 220 420 60' stroke='%23018DE5' opacity='.22'/%3E%3Cpath d='M-20 270 C 130 230 240 310 420 200' stroke='%230253AC' opacity='.18'/%3E%3C/g%3E%3Cg fill='%23018DE5'%3E%3Ccircle cx='300' cy='118' r='3' opacity='.35'/%3E%3Ccircle cx='120' cy='196' r='2.4' opacity='.3'/%3E%3Ccircle cx='372' cy='84' r='2' opacity='.3'/%3E%3C/g%3E%3C/svg%3E") center/140% 140% no-repeat;opacity:.9;mix-blend-mode:screen;pointer-events:none}
+.att-top>*{position:relative;z-index:1}
+.att-top .st{color:rgba(255,255,255,.8)}.att-top .clk{color:#fff}
+.att-top .btn.pch{background:#fff!important;box-shadow:0 10px 24px -12px rgba(0,0,0,.45)}
+.att-top .btn.pch.in{color:#0B9563}.att-top .btn.pch.out{color:#D9374B}.att-top .btn.pch.re{color:#0253AC}
+.att-top .btn.pch::after{display:none}
+.att-card .warnbox{margin:12px 14px 0!important}
+.att-steps{margin:0;padding:12px 14px 14px;gap:8px}
+.att-steps div{background:var(--card2)}
+/* مربعات الأرقام بأيقونات */
+.st-ic div{display:flex;flex-direction:column;align-items:center;gap:4px;padding:12px 8px}
+.si{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;margin-bottom:2px}.si svg{width:17px;height:17px}
+.si.s1{background:color-mix(in srgb,#0253AC 12%,transparent);color:#0253AC}.si.s2{background:var(--ok-soft);color:var(--ok)}.si.s3{background:color-mix(in srgb,#018DE5 14%,transparent);color:#018DE5}
+html[data-theme=dark] .si.s1{color:#5AA2F0}

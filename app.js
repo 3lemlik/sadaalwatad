@@ -89,7 +89,7 @@ async function authed(fu) { if (STORE.busy) return;
 function msgScreen(t, p, load) { $('#root').innerHTML = `<div class="msgs">${load ? '<div class="spin"></div>' : `<img src="mark.png" alt=""><h2>${t}</h2><p>${p}</p><button class="btn grad" onclick="location.reload()">إعادة المحاولة</button>`}</div>`; }
 /* عند وصول أي تغيير من قاعدة البيانات */
 function setThemeColor() { const m = document.querySelector('meta[name=theme-color]'); if (!m) return; const dark = document.documentElement.dataset.theme === 'dark';
-  m.content = document.getElementById('tapp') ? '#023F96' : dark ? '#0A111D' : '#F5F6F8'; }
+  m.content = dark ? '#0A111D' : '#F5F6F8'; }
 new MutationObserver(setThemeColor).observe(document.getElementById('root') || document.body, { childList: true });
 function onData() { if (!ME) return; sweepPost(); notifyPost(); const n = DB.users.find(u => u.id === ME.id); if (n) { if (n.off) return AUTH.signOut(); ME = n; }
   if (document.querySelector('.mdl,.drw-wrap,.lb,.dlg') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { window.__dirty = 1; return; }
