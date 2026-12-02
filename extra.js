@@ -82,28 +82,61 @@ function ticketMap(t) { const pts = t.updates.filter(u => u.loc).map((u, i) => (
 
 /* ===== صورة موثّقة: الختم بالموقع والوقت على الصورة نفسها ===== */
 const LOGO_W = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'mark-d.png'; });
+/* يرسم بطاقة الختم أعلى يمين الصورة: الشعار، الفني، الوقت، الإحداثيات */
+async function drawStamp(x, W, H, loc, info) {
+  try { await document.fonts.load('700 20px Almarai'); } catch (e) { }
+  const lg = await LOGO_W, now = new Date(), f = Math.max(12, Math.round(Math.min(W, H * 1.3) / 44)), pad = Math.round(f * .8), lh = Math.round(f * 1.5), m = Math.round(f * .9);
+  const lines = stampLines(loc, info, now);
+  x.direction = 'rtl'; x.textBaseline = 'top';
+  const fnt = (w, k) => `${w} ${Math.round(f * k)}px Almarai, Dubai, Tahoma, sans-serif`; let tw = 0;
+  x.font = fnt(800, 1.25); let hw = x.measureText('صدى الوتد').width; x.font = fnt(400, .8); hw = Math.max(hw, x.measureText('لحلول التقنية والطاقة').width);
+  lines.forEach((t, i) => { x.font = fnt(i ? 400 : 700, 1); tw = Math.max(tw, x.measureText(t).width); });
+  const ls = Math.round(f * 2.6), bw = Math.min(W - m * 2, Math.max(tw, hw + ls + pad * .7) + pad * 2 + 8), hh = Math.max(ls, Math.round(f * 1.25 + f * .8 * 1.4)), bh = pad + hh + Math.round(pad * .7) * 2 + 1 + lh * lines.length + pad * .4;
+  const bx = W - m - bw, by = m, rr = Math.round(f * .7);
+  x.save(); x.beginPath(); x.roundRect ? x.roundRect(bx, by, bw, bh, rr) : x.rect(bx, by, bw, bh); x.fillStyle = 'rgba(4,22,52,.34)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 1; x.stroke(); x.restore();
+  x.fillStyle = '#018DE5'; x.fillRect(bx + bw - 4, by + rr, 4, bh - rr * 2);
+  const R = bx + bw - pad - 4; let y = by + pad;
+  x.save(); x.shadowColor = 'rgba(0,0,0,.75)'; x.shadowBlur = Math.max(3, f * .35); x.shadowOffsetY = 1;
+  if (lg) { const lw = ls, lhh = Math.round(lg.height / lg.width * lw); x.drawImage(lg, R - lw, y + (hh - lhh) / 2, lw, lhh); }
+  x.textAlign = 'right'; const ty = y + (hh - (f * 1.25 + f * .8 * 1.4)) / 2, tx = R - ls - pad * .7;
+  x.fillStyle = '#fff'; x.font = fnt(800, 1.25); x.fillText('صدى الوتد', tx, ty); x.fillStyle = 'rgba(255,255,255,.85)'; x.font = fnt(400, .8); x.fillText('لحلول التقنية والطاقة', tx, ty + f * 1.4);
+  y += hh + Math.round(pad * .7); x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(bx + pad, y, bw - pad * 2, 1); y += 1 + Math.round(pad * .7); x.shadowBlur = Math.max(3, f * .35);
+  lines.forEach((t, i) => { x.font = fnt(i ? 400 : 700, 1); x.fillStyle = '#fff'; x.fillText(t, R, y + i * lh, bw - pad * 2); });
+  x.restore();
+}
+function stampLines(loc, info, now) { return [`الفني: ${info.tech}`, `${DAYS[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]} ${now.getFullYear()} · ${hm(now).replace(/[\u2066-\u2069]/g, '')}`,
+  loc ? `\u2066${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}\u2069 · الدقة ${Math.round(loc.acc || 0)} م` : 'جارٍ تحديد الموقع…', `تذكرة #${info.no} · ${info.place}`]; }
 function stampPhoto(file, loc, info) {
   return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image();
     im.onload = async () => { const s = Math.min(1, 1280 / Math.max(im.width, im.height)), W = Math.round(im.width * s), H = Math.round(im.height * s), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-      x.drawImage(im, 0, 0, W, H); URL.revokeObjectURL(u);
-      try { await document.fonts.load('700 20px Almarai'); } catch (e) { }
-      const lg = await LOGO_W, now = new Date(), f = Math.max(12, Math.round(Math.min(W, H * 1.3) / 44)), pad = Math.round(f * .8), lh = Math.round(f * 1.5), m = Math.round(f * .9);
-      const head = [['صدى الوتد', 800, 1.25], ['لحلول التقنية والطاقة', 400, .8]];
-      const lines = [`الفني: ${info.tech}`, `${DAYS[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]} ${now.getFullYear()} · ${hm(now).replace(/[\u2066-\u2069]/g, '')}`, `\u2066${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}\u2069 · الدقة ${Math.round(loc.acc || 0)} م`, `تذكرة #${info.no} · ${info.place}`];
-      x.direction = 'rtl'; x.textBaseline = 'top';
-      const fnt = (w, k) => `${w} ${Math.round(f * k)}px Almarai, Dubai, Tahoma, sans-serif`; let tw = 0;
-      head.forEach(([t, w, k]) => { x.font = fnt(w, k); tw = Math.max(tw, x.measureText(t).width); });
-      lines.forEach(t => { x.font = fnt(400, 1); tw = Math.max(tw, x.measureText(t).width); });
-      const ls = Math.round(f * 2.6), bw = Math.min(W - m * 2, tw + pad * 2 + ls + pad), hh = Math.max(ls, Math.round(f * 1.25 + f * .8 * 1.4)), bh = pad + hh + Math.round(pad * .7) + 1 + Math.round(pad * .7) + lh * lines.length + pad * .4;
-      const bx = W - m - bw, by = m, rr = Math.round(f * .7);
-      x.save(); x.beginPath(); x.roundRect ? x.roundRect(bx, by, bw, bh, rr) : x.rect(bx, by, bw, bh); x.fillStyle = 'rgba(4,22,52,.68)'; x.shadowColor = 'rgba(0,0,0,.35)'; x.shadowBlur = f; x.fill(); x.restore();
-      x.fillStyle = '#018DE5'; x.fillRect(bx + bw - 4, by + rr, 4, bh - rr * 2);
-      const R = bx + bw - pad - 4; let y = by + pad;
-      if (lg) { const lw = ls, lhh = Math.round(lg.height / lg.width * lw); x.drawImage(lg, R - lw, y + (hh - lhh) / 2, lw, lhh); }
-      x.textAlign = 'right'; let ty = y + (hh - (f * 1.25 + f * .8 * 1.4)) / 2;
-      x.fillStyle = '#fff'; x.font = fnt(800, 1.25); x.fillText(head[0][0], R - ls - pad * .7, ty); x.fillStyle = 'rgba(255,255,255,.7)'; x.font = fnt(400, .8); x.fillText(head[1][0], R - ls - pad * .7, ty + f * 1.4);
-      y += hh + Math.round(pad * .7); x.fillStyle = 'rgba(255,255,255,.18)'; x.fillRect(bx + pad, y, bw - pad * 2, 1); y += 1 + Math.round(pad * .7);
-      lines.forEach((t, i) => { x.font = fnt(i ? 400 : 700, 1); x.fillStyle = i ? 'rgba(255,255,255,.9)' : '#fff'; x.fillText(t, R, y + i * lh, bw - pad * 2); });
-      res(c.toDataURL('image/jpeg', .7)); };
+      x.drawImage(im, 0, 0, W, H); URL.revokeObjectURL(u); await drawStamp(x, W, H, loc, info); res(c.toDataURL('image/jpeg', .72)); };
     im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('تعذّرت قراءة الصورة')); }; im.src = u; });
+}
+
+/* كاميرا داخل التطبيق: الختم ظاهر مباشرة أثناء التصوير */
+function openCam(info) {
+  return new Promise(async (res, rej) => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return rej(new Error('unsupported'));
+    let facing = 'environment', stream = null, loc = null, wid = null, tick = null;
+    const d = document.createElement('div'); d.className = 'cam';
+    d.innerHTML = `<video playsinline autoplay muted></video><div class="cam-st"><div class="cam-h"><div><b>صدى الوتد</b><small>لحلول التقنية والطاقة</small></div><img src="mark-d.png" alt=""></div><i></i><div class="cam-l"></div></div>
+      <div class="cam-msg">جارٍ تشغيل الكاميرا…</div><div class="cam-bar"><button class="cam-x" data-cx>${ic('x')}</button><button class="cam-sh" data-cs aria-label="التقاط"><span></span></button><button class="cam-x" data-cf>${ic('swap')}</button></div>`;
+    document.body.appendChild(d); const v = d.querySelector('video'), L = d.querySelector('.cam-l'), msg = d.querySelector('.cam-msg');
+    const draw = () => { L.innerHTML = stampLines(loc, info, new Date()).map((t, i) => `<div class="${i ? '' : 'b'}">${esc(t)}</div>`).join(''); };
+    const stop = () => { stream && stream.getTracks().forEach(t => t.stop()); stream = null; };
+    const close = r => { stop(); clearInterval(tick); if (wid !== null) navigator.geolocation.clearWatch(wid); d.remove(); res(r); };
+    const start = async () => { stop(); try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }); v.srcObject = stream; await v.play().catch(() => { }); msg.style.display = loc ? 'none' : ''; msg.textContent = loc ? '' : 'جارٍ تحديد الموقع…'; v.classList.toggle('mir', facing === 'user'); }
+      catch (e) { d.remove(); clearInterval(tick); if (wid !== null) navigator.geolocation.clearWatch(wid); rej(e); } };
+    draw(); tick = setInterval(draw, 1000);
+    if (navigator.geolocation) wid = navigator.geolocation.watchPosition(p => { loc = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy) }; msg.style.display = 'none'; draw(); }, e => { msg.style.display = ''; msg.textContent = e.code === 1 ? 'يجب السماح باستخدام الموقع' : 'شغّل خدمة الموقع لالتقاط الصورة'; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    await start();
+    d.addEventListener('click', async e => {
+      if (e.target.closest('[data-cx]')) return close(null);
+      if (e.target.closest('[data-cf]')) { facing = facing === 'environment' ? 'user' : 'environment'; return start(); }
+      if (e.target.closest('[data-cs]')) { if (!loc) return toast('انتظر حتى يتحدد موقعك', 'bad'); if (!v.videoWidth) return;
+        const s = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), W = Math.round(v.videoWidth * s), H = Math.round(v.videoHeight * s), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+        if (facing === 'user') { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0, W, H); x.setTransform(1, 0, 0, 1, 0, 0);
+        d.classList.add('flash'); const shot = { ...loc }; await drawStamp(x, W, H, shot, info); close({ photo: c.toDataURL('image/jpeg', .72), loc: shot }); }
+    });
+  });
 }

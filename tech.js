@@ -92,7 +92,8 @@ document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') r
   if (a === 'claim') { if (!t || t.techId) return toast('استلمها فني آخر', 'bad'); if (!(await ask({ title: `استلام التذكرة #${t.no}`, text: `${esc(t.sub.name)} · ${esc(t.sub.area)}<br>ستصبح التذكرة باسمك وتختفي من بقية الفنيين.`, tone: 'brand', icon: 'tk', ok: 'استلام التذكرة' }))) return; t.techId = ME.id; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: `استلم ${ME.name} التذكرة` }); await save(); toast('أصبحت التذكرة باسمك', 'ok'); return techTicket(TT); }
   if (a === 'punch') return punch();
   if (a === 'back') { TT = null; return renderTech(); }
-  if (a === 'photo') return $('#phF').click();
+  if (a === 'photo') { if (!t) return; try { const r = await openCam({ no: t.no, tech: ME.name, place: `${t.sub.name} — ${t.sub.area}` }); if (!r) return; UPD.photo = r.photo; UPD.loc = r.loc; toast('أُرفقت الصورة مع الموقع', 'ok'); techTicket(TT); return restoreText(); }
+    catch (x) { if (x && x.name === 'NotAllowedError') toast('اسمح للتطبيق باستخدام الكاميرا، أو التقط الصورة من كاميرا الهاتف', 'bad'); return $('#phF').click(); } }
   if (a === 'rmphoto') { UPD.photo = null; techTicket(TT); return restoreText(); }
   if (a === 'loc') { toast('جارٍ تحديد موقعك…'); try { UPD.loc = await getLoc(); toast('تم إرفاق الموقع', 'ok'); } catch (x) { toast(x.message, 'bad'); } techTicket(TT); return restoreText(); }
   if (a === 'arrive') { toast('جارٍ تحديد موقعك…'); let loc; try { loc = await getLoc(); } catch (x) { return toast(x.message, 'bad'); } t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'arr', text: 'وصلت إلى موقع المشترك', loc }); if (t.status === 'open') t.status = 'prog'; save(); toast('سُجّلت الزيارة', 'ok'); techTicket(TT); return restoreText(); }
