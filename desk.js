@@ -222,6 +222,8 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-tech]'))) return techPanel(b.dataset.tech);
   if ((b = q('[data-al]'))) { const [id, st] = b.dataset.al.split('|'), a = DB.alerts.find(x => x.id === id); if (a) { a.status = st; a.by = ME.id; logA(`${st === 'absent' ? 'احتساب غياب' : 'تجاوز تنبيه'} ${U(a.tid).name}`); save(); toast(st === 'absent' ? 'احتُسب غياباً' : 'تم تجاوز التنبيه'); renderDesk(); } return; }
   if ((b = q('[data-post]'))) return postView(b.dataset.post);
+  if ((b = q('[data-avf]'))) { AVF = b.dataset.avf; AVX = false; return renderDesk(); }
+  if ((b = q('[data-avx]'))) { AVX = !AVX; return renderDesk(); }
   if ((b = q('[data-alundo]'))) { const a = DB.alerts.find(x => x.id === b.dataset.alundo); if (!a) return; if (!(await ask({ title: 'التراجع عن القرار', text: `سيعود تنبيه ${esc(U(a.tid).name)} إلى «بانتظار القرار»${a.status === 'absent' ? ' ويُلغى احتساب الغياب' : ''}.`, tone: 'warn', icon: 'back', ok: 'تراجع' }))) return;
     logA(`تراجع عن ${a.status === 'absent' ? 'احتساب غياب' : 'تجاوز تنبيه'} ${U(a.tid).name}`); a.status = 'pending'; delete a.by; save(); toast('تم التراجع'); return renderDesk(); }
   if ((b = q('[data-uoff]'))) { const u = U(b.dataset.uoff); if (!u.id) return; u.off = !u.off; logA(`${u.off ? 'إيقاف' : 'تفعيل'} حساب ${u.name}`); save(); return renderDesk(); }
@@ -291,12 +293,16 @@ function techDay(u) { const today = dayKey(Date.now()), a = attToday(u.id), duty
   const active = mine.filter(t => t.status === 'open' || t.status === 'prog'), post = active.filter(t => t.postponed), busy = active.filter(t => !t.postponed);
   const doneToday = mine.filter(t => t.updates.some(x => x.kind === 'res' && x.by === u.id && dayKey(x.at) === today) || (t.closedAt && dayKey(t.closedAt) === today && !t.noCount)).length;
   const st = !duty ? 'off' : busy.length ? 'busy' : 'free'; return { u, a, duty, busy, post, active, doneToday, st }; }
-function availCard() { const L = techs().map(techDay), ord = { free: 0, busy: 1, off: 2 }; L.sort((x, y) => ord[x.st] - ord[y.st] || x.u.name.localeCompare(y.u.name, 'ar'));
-  const n = k => L.filter(r => r.st === k).length;
-  return `<div class="card avail"><div class="card-h"><h3>حالة الفنيين الآن</h3><span class="sp"></span><span class="av-c free"><i></i>متاح <b class="num">${n('free')}</b></span><span class="av-c busy"><i></i>مشغول <b class="num">${n('busy')}</b></span><span class="av-c off"><i></i>خارج الدوام <b class="num">${n('off')}</b></span></div>
-   ${L.length ? `<div class="av-g">${L.map(r => `<div class="av-r ${r.st}"><div class="av-t" data-tech="${r.u.id}"><span class="av">${esc(initials(r.u.name))}</span><div class="sub"><b>${esc(r.u.name)}</b>${presTag(r.u.id)}</div></div>
-     <div class="av-s">${r.st === 'free' ? '<span class="bdg res">متاح لاستلام تذكرة</span>' : r.st === 'busy' ? `<span class="bdg prog">مشغول بالتذكرة</span>${r.busy.map(t => `<button class="av-tk num" data-tk="${t.id}">#${t.no}</button>`).join('')}` : `<span class="bdg closed">${r.a && r.a.out ? 'انتهى دوامه' : 'لم يسجّل حضوراً'}</span>`}</div>
-     <div class="av-n"><div><b class="num" style="color:var(--ok)">${r.doneToday}</b><small>أنجز اليوم</small></div><div><b class="num" style="color:${r.busy.length ? 'var(--warn)' : 'inherit'}">${r.busy.length}</b><small>لم تُنجز</small></div><div class="${r.post.length ? 'av-pc' : ''}" ${r.post.length ? `data-post="${r.u.id}" role="button" title="عرض أسباب التأجيل"` : ''}><b class="num" style="color:${r.post.length ? 'var(--bad)' : 'inherit'}">${r.post.length}</b><small>مؤجلة</small></div></div></div>`).join('')}</div>` : '<div class="empty">لا يوجد فنيون بعد.</div>'}</div>`; }
+let AVF = 'all', AVX = false;
+function availCard() { const A = techs().map(techDay), ord = { free: 0, busy: 1, off: 2 }; A.sort((x, y) => ord[x.st] - ord[y.st] || x.u.name.localeCompare(y.u.name, 'ar'));
+  const n = k => A.filter(r => r.st === k).length, L = A.filter(r => AVF === 'all' || r.st === AVF), MAX = 6, show = AVX ? L : L.slice(0, MAX);
+  const lab = { free: 'متاح', busy: 'مشغول', off: 'خارج الدوام' };
+  return `<div class="card avl"><div class="card-h avl-h"><h3>حالة الفنيين الآن</h3><span class="sp"></span><div class="seg sm">${[['all', 'الكل', A.length], ['free', 'متاح', n('free')], ['busy', 'مشغول', n('busy')], ['off', 'خارج', n('off')]].map(([k, t, c]) => `<button data-avf="${k}" class="${AVF === k ? 'on' : ''}"><i class="d ${k}"></i>${t} <span class="num">${c}</span></button>`).join('')}</div></div>
+   ${show.length ? `<div class="avl-g">${show.map(r => `<div class="avl-r ${r.st}"><i class="d ${r.st}"></i><div class="avl-n" data-tech="${r.u.id}"><b>${esc(r.u.name)}</b>${presTag(r.u.id)}</div>
+     <div class="avl-s">${r.st === 'busy' ? r.busy.map(t => `<button class="av-tk num" data-tk="${t.id}" title="مشغول بهذه التذكرة">#${t.no}</button>`).join('') : `<span class="avl-l ${r.st}">${r.st === 'free' ? 'متاح' : r.a && r.a.out ? 'انتهى دوامه' : 'لم يحضر'}</span>`}</div>
+     <div class="avl-k"><span title="أنجز اليوم" class="ok">${ic('ck')}<b class="num">${r.doneToday}</b></span><span title="لم تُنجز" class="${r.busy.length ? 'wr' : ''}">${ic('clock')}<b class="num">${r.busy.length}</b></span>${r.post.length ? `<span title="مؤجلة: اضغط لعرض السبب" class="bd" data-post="${r.u.id}">${ic('alert')}<b class="num">${r.post.length}</b></span>` : ''}</div></div>`).join('')}</div>
+   ${L.length > MAX ? `<button class="avl-more" data-avx>${AVX ? 'عرض أقل' : `عرض الكل (${L.length})`}</button>` : ''}` : `<div class="empty" style="padding:18px">${A.length ? 'لا يوجد فنيون في هذه الحالة.' : 'لا يوجد فنيون بعد.'}</div>`}
+   <div class="avl-lg"><span>${ic('ck')}أنجز اليوم</span><span>${ic('clock')}لم تُنجز</span><span>${ic('alert')}مؤجلة</span></div></div>`; }
 
 /* نافذة أسباب التأجيل */
 function postView(tid) { const u = U(tid), L = DB.tickets.filter(t => t.techId === tid && t.postponed && t.status !== 'closed').sort((a, b) => b.postponed.at - a.postponed.at);
