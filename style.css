@@ -625,3 +625,10 @@ html[data-theme=dark] .thr .wm img{content:url(mark-d.png)}
 .si{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;margin-bottom:2px}.si svg{width:17px;height:17px}
 .si.s1{background:color-mix(in srgb,#0253AC 12%,transparent);color:#0253AC}.si.s2{background:var(--ok-soft);color:var(--ok)}.si.s3{background:color-mix(in srgb,#018DE5 14%,transparent);color:#018DE5}
 html[data-theme=dark] .si.s1{color:#5AA2F0}
+/* شعار خفيف متدرج اللون في خلفية الرأس */
+.th{position:relative}
+.th-x{display:none}#tapp::after{content:"";position:absolute;left:-40px;top:calc(10px + var(--sat));width:230px;height:265px;pointer-events:none;z-index:-1;
+ background:linear-gradient(150deg,#018DE5 0%,#0253AC 55%,#023286 100%);-webkit-mask:url(mark.png) center/contain no-repeat;mask:url(mark.png) center/contain no-repeat;opacity:.09;transform:rotate(-8deg)}
+html[data-theme=dark] #tapp::after{opacity:.14;background:linear-gradient(150deg,#4FB3FF,#0253AC)}
+.th>*{position:relative;z-index:1}
+#tapp{overflow-x:clip}
