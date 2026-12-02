@@ -88,6 +88,9 @@ async function authed(fu) { if (STORE.busy) return;
     catch (e) { console.warn(e); msgScreen('تعذر الاتصال', 'تحقق من الإنترنت ثم أعد المحاولة.'); } }
 function msgScreen(t, p, load) { $('#root').innerHTML = `<div class="msgs">${load ? '<div class="spin"></div>' : `<img src="mark.png" alt=""><h2>${t}</h2><p>${p}</p><button class="btn grad" onclick="location.reload()">إعادة المحاولة</button>`}</div>`; }
 /* عند وصول أي تغيير من قاعدة البيانات */
+function setThemeColor() { const m = document.querySelector('meta[name=theme-color]'); if (!m) return; const dark = document.documentElement.dataset.theme === 'dark';
+  m.content = document.getElementById('tapp') ? '#023F96' : dark ? '#0A111D' : '#F5F6F8'; }
+new MutationObserver(setThemeColor).observe(document.getElementById('root') || document.body, { childList: true });
 function onData() { if (!ME) return; sweepPost(); notifyPost(); const n = DB.users.find(u => u.id === ME.id); if (n) { if (n.off) return AUTH.signOut(); ME = n; }
   if (document.querySelector('.mdl,.drw-wrap,.lb,.dlg') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { window.__dirty = 1; return; }
   window.__dirty = 0; const y = window.scrollY; if (ME.role === 'tech') { TT ? techTicket(TT) : renderTech(); } else renderPageOrDesk(); window.scrollTo(0, y); }
