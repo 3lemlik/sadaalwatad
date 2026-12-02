@@ -72,6 +72,14 @@ const STORE = {
   },
   /* إشارة الاتصال: يرسلها تطبيق الفني وهو مفتوح */
   ping(st) { if (!FS || !ME || ME.role !== 'tech') return; FS.doc('presence/' + ME.id).set({ at: Date.now(), st: st || 'on', geo: window.GEO || '?' }).catch(() => { }); },
+  /* النسخ الاحتياطي: كل المجموعات كاملة وليس فقط ما هو محمّل في الشاشة */
+  async backup(withPhotos, prog) { const out = { app: 'sadaalwatad', v: 1, at: Date.now(), by: ME.id, data: {} }, cols = ['users', 'tickets', 'att', 'alerts', 'ded', 'log'].concat(withPhotos ? ['photos'] : []);
+    for (const c of cols) { prog && prog(c); const s = await FS.collection(c).get(); out.data[c] = s.docs.map(d => Object.assign(d.data(), { id: d.id })); }
+    for (const p of ['settings/main', 'meta/counter']) { const d = await FS.doc(p).get(); if (d.exists) out.data[p] = d.data(); }
+    return out; },
+  async restore(b, prog) { const ops = []; Object.entries(b.data).forEach(([k, v]) => { if (Array.isArray(v)) v.forEach(o => { const { id, ...rest } = o; if (id) ops.push([k + '/' + id, Object.assign(rest, k === 'photos' ? {} : { id })]); }); else ops.push([k, v]); });
+    for (let i = 0; i < ops.length; i += 300) { const bt = FS.batch(); ops.slice(i, i + 300).forEach(([p, d]) => bt.set(FS.doc(p), d)); await bt.commit(); prog && prog(Math.min(ops.length, i + 300), ops.length); }
+    return ops.length; },
   async setupDone() { try { const s = await FS.doc('meta/setup').get(); return s.exists; } catch (e) { return true; } },
   async setup(name, user, pass) { this.busy = true;
     try { const cr = await AUTH.createUserWithEmailAndPassword(emailOf(user), pass), id = cr.user.uid, b = FS.batch();

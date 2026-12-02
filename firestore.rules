@@ -59,6 +59,7 @@ service cloud.firestore {
     match /log/{id} {
       allow read: if staff();
       allow create: if active();
+      allow update: if admin();
     }
     match /presence/{uid} {
       allow read: if staff();
@@ -67,6 +68,7 @@ service cloud.firestore {
     match /photos/{id} {
       allow read: if active();
       allow create: if active() && request.resource.data.d.size() < 900000;
+      allow update: if admin() && request.resource.data.d.size() < 900000;
     }
   }
 }

@@ -206,6 +206,7 @@ function pSet(el) { const s = DB.settings;
    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn grad" data-act="pickmap">${ic('map')}تحديد على الخريطة</button><button class="btn soft" data-act="here">${ic('pin')}استخدام موقعي الحالي</button><a class="btn sec" href="${mapUrl(s.office)}" target="_blank" rel="noopener">${ic('map')}عرض على الخريطة</a><button class="btn grad" data-act="saveset">حفظ</button></div></div></div>
    <div class="card"><div class="card-h"><h3>التذاكر</h3></div><div class="card-b" style="display:flex;flex-direction:column;gap:12px"><div class="fld"><label>تنبيه التكرار: احتساب التذاكر خلال آخر (يوم)</label><input class="inp num" id="sRp" type="number" value="${s.repeatDays}" dir="ltr"></div><button class="btn grad" data-act="saveset" style="align-self:flex-start">حفظ</button></div></div></div>
    <div class="card" style="margin-top:18px"><div class="card-h"><h3>تعليمات وقوانين العمل</h3><small>تظهر للفنيين من زر الكتاب في تطبيقهم</small></div><div class="card-b" style="display:flex;flex-direction:column;gap:10px"><textarea class="inp" id="sRules" rows="9" placeholder="اكتب كل تعليمة في سطر مستقل، مثال:&#10;# الحضور&#10;تسجيل الحضور من داخل المكتب قبل بداية الدوام بخمس دقائق&#10;عدم إيقاف خدمة الموقع طوال الدوام&#10;# الزيارات&#10;إرفاق صورة واضحة للعمل بعد كل إصلاح" ${isAdmin() ? '' : 'disabled'}>${esc((s.rules || {}).text || '')}</textarea><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="hint">السطر الذي يبدأ بـ # يصبح عنوانا لقسم.${(s.rules || {}).at ? ' آخر تحديث: ' + dfmt(s.rules.at) : ''}</span><span class="sp" style="flex:1"></span>${isAdmin() ? `<button class="btn grad" data-act="saverules">${ic('ck')}حفظ ونشر للفنيين</button>` : ''}</div></div></div>
+  ${isAdmin() ? backupCard() : ''}
   <div class="card" style="margin-top:18px"><div class="card-h"><h3>حسابات المكتب</h3><span class="sp"></span><button class="btn soft sm" data-act="addoffice">${ic('plus')}إضافة موظف</button></div><div class="tw"><table class="tbl"><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الصلاحية</th><th></th></tr></thead><tbody>${DB.users.filter(u => u.role !== 'tech').map(u => `<tr><td>${esc(u.name)}${u.off ? ' <span class="bdg closed">موقوف</span>' : ''}</td><td dir="ltr" style="text-align:right">${esc(u.user)}</td><td>${u.role === 'admin' ? 'مدير' : 'موظف مكتب'}</td><td>${isAdmin() && u.id !== ME.id ? `<button class="btn sec sm" data-uoff="${u.id}">${u.off ? 'تفعيل' : 'إيقاف'}</button>` : ''}</td></tr>`).join('')}</tbody></table></div></div>
   <div class="card" style="margin-top:18px"><div class="card-h"><h3>سجل النشاطات</h3></div>${DB.log.length ? DB.log.slice(0, 30).map(l => `<div class="lrow"><span>${esc(l.text)}</span><span class="sp"></span><small class="hint">${esc(U(l.by).name)} · ${dfmt(l.at)}</small></div>`).join('') : '<div class="empty">لا توجد نشاطات بعد.</div>'}</div>
   <div class="card" style="margin-top:18px"><div class="card-h"><h3>حسابي</h3></div><div class="card-b" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="hint">اسم المستخدم: <b dir="ltr">${esc(ME.user)}</b></span><span class="sp"></span><button class="btn soft sm" data-act="pass">${ic('lock')}تغيير كلمة المرور</button></div></div>`; }
@@ -243,6 +244,8 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
     if (a === 'saveset') { const s = DB.settings; if ($('#sLa')) { s.office = { lat: +$('#sLa').value, lng: +$('#sLo').value, radius: +$('#sR').value || 150, set: true }; } if ($('#sRp')) s.repeatDays = +$('#sRp').value || 30; logA('تعديل الإعدادات'); save(); toast('تم حفظ الإعدادات', 'ok'); }
     if (a === 'addoffice') officeSheet();
     if (a === 'pass') passSheet();
+    if (a === 'backup') doBackup();
+    if (a === 'restore') $('#rsF').click();
     if (a === 'side') { const c = $('#desk').classList.toggle('col'); try { localStorage.setItem('sat_side', c ? '1' : '0'); } catch (x) { } }
     if (a === 'saverules') { const t = $('#sRules').value.trim(); DB.settings.rules = { text: t, at: Date.now(), by: ME.id }; logA('تحديث تعليمات العمل'); save(); toast(t ? 'نشرت التعليمات للفنيين' : 'حذفت التعليمات', 'ok'); }
     if (a === 'pickmap') officePicker(p => { DB.settings.office = { lat: p.lat, lng: p.lng, radius: p.radius, set: true }; logA('تحديد موقع المكتب على الخريطة'); save(); toast('تم حفظ موقع المكتب', 'ok'); renderDesk(); }); } });
@@ -333,3 +336,26 @@ function postTicket(id) { const t = DB.tickets.find(x => x.id === id); if (!t ||
 /* استئناف تذكرة مؤجلة من المكتب قبل انتهاء الساعة */
 async function resumePost(t) { if (!(await ask({ title: `استئناف التذكرة #${t.no}`, text: `سيلغى التأجيل وتعود التذكرة نشطة لدى ${esc(U(t.techId).name)}.`, tone: 'brand', icon: 'back', ok: 'استئناف الآن' }))) return false;
   delete t.postponed; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: `ألغى ${ME.name} التأجيل واستؤنفت التذكرة` }); logA(`استئناف التذكرة #${t.no}`); save(); toast('استؤنفت التذكرة', 'ok'); return true; }
+
+/* ===== النسخ الاحتياطي ===== */
+function backupCard() { const lb = DB.settings.lastBackup, days = lb ? Math.floor((Date.now() - lb.at) / 864e5) : null;
+  return `<div class="card" style="margin-top:18px"><div class="card-h"><h3>النسخ الاحتياطي</h3>${lb ? `<span class="bdg ${days > 7 ? 'prog' : 'res'}">آخر نسخة ${since(lb.at)}</span>` : '<span class="bdg urg">لم تؤخذ نسخة بعد</span>'}</div>
+   <div class="card-b bk"><p class="hint">ملف واحد يحفظ كل بيانات النظام: الحسابات والتذاكر والحضور والتنبيهات والخصومات وسجل النشاطات والإعدادات. احفظه في مكان آمن خارج الهاتف، ويفضل أسبوعياً.</p>
+    <label class="bk-c"><input type="checkbox" id="bkP"> تضمين صور التذاكر <small>(الملف يصبح أكبر)</small></label>
+    <div class="bk-a"><button class="btn grad" data-act="backup">${ic('dl')}تنزيل نسخة احتياطية</button><button class="btn sec" data-act="restore">${ic('swap')}استعادة من ملف</button><input type="file" id="rsF" accept=".json,application/json" class="hide"></div>
+    <div class="bk-p hint" id="bkS"></div></div></div>`; }
+async function doBackup() { const st = $('#bkS'), wp = $('#bkP') && $('#bkP').checked, names = { users: 'الحسابات', tickets: 'التذاكر', att: 'الحضور', alerts: 'التنبيهات', ded: 'الخصومات', log: 'السجل', photos: 'الصور' };
+  try { const b = await STORE.backup(wp, c => { if (st) st.textContent = `جار تجهيز ${names[c] || c}…`; });
+    const n = Object.values(b.data).reduce((a, v) => a + (Array.isArray(v) ? v.length : 1), 0), blob = new Blob([JSON.stringify(b)], { type: 'application/json' }), a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `sadaalwatad-backup-${dayKey(Date.now())}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    DB.settings.lastBackup = { at: Date.now(), by: ME.id, n }; logA('تنزيل نسخة احتياطية'); save(); toast(`نُزّلت النسخة الاحتياطية (${n} سجل)`, 'ok'); renderDesk(); }
+  catch (x) { console.warn(x); if (st) st.textContent = ''; toast('تعذر تجهيز النسخة، تحقق من الاتصال', 'bad'); } }
+document.addEventListener('change', async e => { if (e.target.id !== 'rsF') return; const f = e.target.files[0]; e.target.value = ''; if (!f) return; let b;
+  try { b = JSON.parse(await f.text()); } catch (x) { return toast('الملف غير صالح', 'bad'); }
+  if (!b || b.app !== 'sadaalwatad' || !b.data) return toast('هذا الملف ليس نسخة احتياطية لهذا النظام', 'bad');
+  const c = k => (b.data[k] || []).length;
+  if (!(await ask({ title: 'استعادة نسخة احتياطية', text: `نسخة بتاريخ ${dfmt(b.at)}<br>${c('tickets')} تذكرة · ${c('att')} سجل حضور · ${c('users')} حساب${c('photos') ? ' · ' + c('photos') + ' صورة' : ''}<br>ستُكتب بيانات النسخة فوق البيانات الحالية التي تحمل نفس المعرّف، ولا يُحذف ما أُضيف بعدها.`, tone: 'bad', icon: 'alert', ok: 'استعادة' }))) return;
+  const st = $('#bkS'); try { const n = await STORE.restore(b, (d, t) => { if (st) st.textContent = `جار الاستعادة ${d} من ${t}…`; }); logA('استعادة نسخة احتياطية'); save(); toast(`تمت الاستعادة (${n} سجل)`, 'ok'); if (st) st.textContent = ''; }
+  catch (x) { console.warn(x); toast(x.code === 'permission-denied' ? 'لا تملك صلاحية الاستعادة، انشر قواعد الحماية الأخيرة' : 'تعذرت الاستعادة', 'bad'); } });
+/* تذكير المدير إذا مر أسبوع بلا نسخة */
+let BKNOTE = false; setInterval(() => { if (BKNOTE || !ME || ME.role !== 'admin' || !STORE.knownSet) return; BKNOTE = true; const lb = DB.settings.lastBackup; if (!lb || Date.now() - lb.at > 7 * 864e5) toast(lb ? `مر ${Math.floor((Date.now() - lb.at) / 864e5)} يوم على آخر نسخة احتياطية` : 'لم تؤخذ نسخة احتياطية بعد، من الإعدادات', 'warn'); }, 8000);
