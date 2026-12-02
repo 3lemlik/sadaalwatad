@@ -2,9 +2,13 @@
 let PG = 'dash', TF = { st: 'active', q: '', tech: '' };
 const isAdmin = () => ME && ME.role === 'admin';
 /* حالة اتصال الفني: متصل إذا وصلت إشارته خلال آخر 3 دقائق والتطبيق ظاهر عنده */
-function presOf(id) { const p = DB.presence[id]; if (!p) return { on: false, at: 0 }; return { on: !p.away && Date.now() - p.at < 3 * 6e4, at: p.at }; }
+/* on: التطبيق مفتوح وإشارته حديثة · bg: خرج الفني إلى الشاشة الرئيسية دون إغلاق · off: انقطعت الإشارة أو سجّل خروجه */
+function presOf(id) { const p = DB.presence[id]; if (!p) return { s: 'off', at: 0, geo: '?' }; const st = p.st || (p.away ? 'bg' : 'on'), fresh = Date.now() - p.at < 3 * 6e4;
+  return { s: st === 'on' ? (fresh ? 'on' : 'off') : st === 'bg' ? 'bg' : 'off', at: p.at, geo: p.geo || '?' }; }
 function presTag(id) { const p = presOf(id), a = attToday(id), duty = a && a.in && !a.out;
-  return p.on ? '<small class="pres on"><i></i>متصل الآن</small>' : `<small class="pres off ${duty ? 'warn' : ''}"><i></i>غير متصل${p.at ? ' · ' + since(p.at) : ''}${duty ? ' (أثناء الدوام)' : ''}</small>`; }
+  const main = p.s === 'on' ? '<span class="pres on"><i></i>متصل الآن</span>' : p.s === 'bg' ? `<span class="pres bg"><i></i>التطبيق في الخلفية · ${since(p.at)}</span>` : `<span class="pres off ${duty ? 'warn' : ''}"><i></i>غير متصل${p.at ? ' · ' + since(p.at) : ''}${duty ? ' (أثناء الدوام)' : ''}</span>`;
+  const geo = p.geo === 'off' ? '<span class="pres geo off">الموقع مطفأ</span>' : p.geo === 'on' && p.s !== 'off' ? '<span class="pres geo on">الموقع مفعّل</span>' : '';
+  return `<small class="presw">${main}${geo}</small>`; }
 setInterval(() => { if (ME && ME.role !== 'tech' && $('#desk')) onData(); }, 60000);
 const NAV = () => [['dash', 'dash', 'لوحة المتابعة'], ['tickets', 'tk', 'التذاكر'], ['techs', 'users', 'الفنيون'], ['att', 'clock', 'الحضور والدوام'], ...(isAdmin() ? [['rep', 'rep', 'التقارير الشهرية'], ['set', 'gear', 'الإعدادات']] : [])];
 const TITLES = { dash: 'لوحة المتابعة', tickets: 'التذاكر', techs: 'الفنيون', att: 'الحضور والدوام', rep: 'التقارير الشهرية', set: 'الإعدادات' };

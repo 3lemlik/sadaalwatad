@@ -71,7 +71,7 @@ const STORE = {
     const u = Object.assign({}, profile, { id, user: user.toLowerCase() }); DB.users.push(u); await this.save(); return u;
   },
   /* إشارة الاتصال: يرسلها تطبيق الفني وهو مفتوح */
-  ping(away) { if (!FS || !ME || ME.role !== 'tech') return; FS.doc('presence/' + ME.id).set({ at: Date.now(), away: !!away }).catch(() => { }); },
+  ping(st) { if (!FS || !ME || ME.role !== 'tech') return; FS.doc('presence/' + ME.id).set({ at: Date.now(), st: st || 'on', geo: window.GEO || '?' }).catch(() => { }); },
   async setupDone() { try { const s = await FS.doc('meta/setup').get(); return s.exists; } catch (e) { return true; } },
   async setup(name, user, pass) { this.busy = true;
     try { const cr = await AUTH.createUserWithEmailAndPassword(emailOf(user), pass), id = cr.user.uid, b = FS.batch();

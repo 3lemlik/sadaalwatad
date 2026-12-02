@@ -70,7 +70,7 @@ function boot() {
 async function authed(fu) { if (STORE.busy) return;
     if (!fu) { STORE.reset(); ME = null; stopWatch(); return (await STORE.setupDone()) ? renderLogin() : renderSetup(); }
     try { const d = await FS.doc('users/' + fu.uid).get(); if (!d.exists || d.data().off) { await AUTH.signOut(); return renderLogin(d.exists ? 'هذا الحساب موقوف، راجع المدير' : 'الحساب غير مسجّل في النظام'); }
-      ME = Object.assign(d.data(), { id: fu.uid }); STORE.start(ME); STORE.ping(false); ME.role === 'tech' ? renderTech() : renderDesk(); }
+      ME = Object.assign(d.data(), { id: fu.uid }); STORE.start(ME); if (ME.role === 'tech') setTimeout(() => window.tPing && tPing(), 500); ME.role === 'tech' ? renderTech() : renderDesk(); }
     catch (e) { console.warn(e); msgScreen('تعذّر الاتصال', 'تحقق من الإنترنت ثم أعد المحاولة.'); } }
 function msgScreen(t, p, load) { $('#root').innerHTML = `<div class="msgs">${load ? '<div class="spin"></div>' : `<img src="mark.png" alt=""><h2>${t}</h2><p>${p}</p><button class="btn grad" onclick="location.reload()">إعادة المحاولة</button>`}</div>`; }
 /* عند وصول أي تغيير من قاعدة البيانات */
@@ -104,7 +104,7 @@ function renderLogin(err) { const y = new Date().getFullYear(); $('#root').inner
   $('[data-eye]').onclick = () => { const i = $('#lgP'); i.type = i.type === 'password' ? 'text' : 'password'; };
   $('[data-ltheme]').onclick = () => { toggleTheme(); renderLogin(); };
 }
-function logout() { stopWatch(); STORE.ping(true); AUTH.signOut(); }
+function logout() { stopWatch(); STORE.ping('out'); setTimeout(() => AUTH.signOut(), 300); }
 /* الإعداد الأول: إنشاء حساب المدير */
 function renderSetup() { $('#root').innerHTML = `<div id="login" class="setup"><main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
   <div class="lg-box"><div class="lgo">${logo('', true)}</div><h1>إعداد النظام</h1><p>أنشئ حساب المدير العام. هذه الخطوة تظهر مرة واحدة فقط.</p>

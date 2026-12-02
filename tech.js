@@ -29,16 +29,20 @@ function tkCard(t) { const last = t.updates[t.updates.length - 1];
   return `<button class="tk" data-tt="${t.id}"><div class="r1"><span class="tno num">#${t.no}</span><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${t.prio === 'urgent' ? '<span class="bdg urg plain">عاجلة</span>' : ''}<span class="sp"></span><small class="hint">${since(last.at)}</small></div><b>${esc(t.sub.name)}</b><div class="meta"><span>${ic('alert')}${esc(t.type)}</span><span>${ic('pin')}${esc(t.sub.area)}</span></div></button>`; }
 setInterval(() => { const c = $('#tClk'); if (c) c.textContent = hm(Date.now()); }, 15000);
 /* حالة الاتصال: إشارة كل دقيقة والتطبيق ظاهر، و«غير متصل» عند إخفائه أو إغلاقه */
-setInterval(() => { if (ME && ME.role === 'tech' && !document.hidden) STORE.ping(false); }, 60000);
-document.addEventListener('visibilitychange', () => { if (ME && ME.role === 'tech') STORE.ping(document.hidden); });
-window.addEventListener('pagehide', () => { if (ME && ME.role === 'tech') STORE.ping(true); });
+/* فحص خدمة الموقع: يُرسل مع إشارة الاتصال حتى يعرف المكتب إذا أطفأها الفني */
+window.GEO = '?';
+function geoCheck() { return new Promise(r => { if (!navigator.geolocation) { GEO = 'off'; return r(); } navigator.geolocation.getCurrentPosition(() => { GEO = 'on'; r(); }, e => { GEO = e.code === 3 ? GEO : 'off'; r(); }, { enableHighAccuracy: false, maximumAge: 180000, timeout: 15000 }); }); }
+async function tPing() { if (!ME || ME.role !== 'tech' || document.hidden) return; await geoCheck(); STORE.ping('on'); }
+try { navigator.permissions && navigator.permissions.query({ name: 'geolocation' }).then(p => { p.onchange = () => { if (p.state === 'denied') { GEO = 'off'; STORE.ping(document.hidden ? 'bg' : 'on'); } else tPing(); }; }); } catch (e) { }
+setInterval(tPing, 60000);
+document.addEventListener('visibilitychange', () => { if (!ME || ME.role !== 'tech') return; document.hidden ? STORE.ping('bg') : tPing(); });
 
 /* الموقع */
 function getLoc() { return new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('المتصفح لا يدعم تحديد الموقع'));
   navigator.geolocation.getCurrentPosition(p => res({ lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy) }), e => rej(new Error(e.code === 1 ? 'يجب السماح للتطبيق باستخدام الموقع' : 'تعذّر تحديد موقعك، تأكد من تفعيل خدمة الموقع')), { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); }); }
-function startWatch() { if (WATCH !== null || !navigator.geolocation) return; WATCH = navigator.geolocation.watchPosition(() => { if (LOCBAD) { LOCBAD = 0; if (TP === 'home' && !TT) renderTech(); } }, e => { if (e.code === 1 || e.code === 2) locOff(); }, { enableHighAccuracy: false, maximumAge: 60000, timeout: 120000 }); }
+function startWatch() { if (WATCH !== null || !navigator.geolocation) return; WATCH = navigator.geolocation.watchPosition(() => { if (GEO !== 'on') { GEO = 'on'; STORE.ping('on'); } if (LOCBAD) { LOCBAD = 0; if (TP === 'home' && !TT) renderTech(); } }, e => { if (e.code === 1 || e.code === 2) locOff(); }, { enableHighAccuracy: false, maximumAge: 60000, timeout: 120000 }); }
 function stopWatch() { if (WATCH !== null && navigator.geolocation) navigator.geolocation.clearWatch(WATCH); WATCH = null; }
-function locOff() { if (LOCBAD) return; LOCBAD = Date.now(); const a = attToday(ME.id); if (!a || !a.in || a.out) return; if (!DB.alerts.some(x => x.tid === ME.id && x.status === 'pending' && dayKey(x.at) === dayKey(Date.now()))) { DB.alerts.push({ id: uid(), tid: ME.id, at: Date.now(), type: 'locoff', status: 'pending', note: 'أوقف خدمة الموقع أثناء الدوام' }); save(); } if (TP === 'home' && !TT) renderTech(); }
+function locOff() { if (GEO !== 'off') { GEO = 'off'; STORE.ping(document.hidden ? 'bg' : 'on'); } if (LOCBAD) return; LOCBAD = Date.now(); const a = attToday(ME.id); if (!a || !a.in || a.out) return; if (!DB.alerts.some(x => x.tid === ME.id && x.status === 'pending' && dayKey(x.at) === dayKey(Date.now()))) { DB.alerts.push({ id: uid(), tid: ME.id, at: Date.now(), type: 'locoff', status: 'pending', note: 'أوقف خدمة الموقع أثناء الدوام' }); save(); } if (TP === 'home' && !TT) renderTech(); }
 async function punch() { const a = attToday(ME.id), out = a && a.in && !a.out, resume = a && a.in && a.out;
   if (out && !(await ask({ title: 'تسجيل الانصراف', text: 'سينتهي دوامك لهذا اليوم. يمكنك استئنافه لاحقاً إذا سجلت بالخطأ.', tone: 'bad', icon: 'fp', ok: 'تسجيل الانصراف', cancel: 'البقاء في الدوام' }))) return; toast('جارٍ التحقق من موقعك…');
   let loc; try { loc = await getLoc(); } catch (e) { return toast(e.message, 'bad'); }

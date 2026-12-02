@@ -394,3 +394,11 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .leaflet-container{font-family:inherit}
 @media(max-width:560px){.mapm .mbox{height:92dvh}}
 .dlg-a .btn.dan{background:linear-gradient(135deg,#D9374B,#F0596A);color:#fff;border:0;box-shadow:0 10px 22px -12px rgba(220,55,75,.7)}.dlg-a .btn.okb{box-shadow:0 10px 22px -12px rgba(16,170,110,.7)}
+
+.presw{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.pres.bg{color:var(--warn)!important}
+.pres.geo{padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:700}
+.pres.geo.on{background:var(--ok-soft);color:var(--ok)!important}
+.pres.geo.off{background:var(--bad-soft);color:var(--bad)!important}
+html[data-theme=dark] .tl-street{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.7)}
+.leaflet-control-layers{font-family:inherit;direction:rtl;text-align:right}

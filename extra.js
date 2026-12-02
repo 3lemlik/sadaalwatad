@@ -26,8 +26,10 @@ function loadMap() {
     const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = () => res(window.L); s.onerror = () => { LL = null; rej(new Error('تعذّر تحميل الخريطة، تحقق من الاتصال')); }; document.head.appendChild(s); });
   return LL;
 }
-function tiles(L) { const dark = document.documentElement.dataset.theme === 'dark';
-  return L.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? 'dark_all' : 'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`, { maxZoom: 20, subdomains: 'abcd', attribution: '&copy; OpenStreetMap &copy; CARTO' }); }
+/* طبقتان: خريطة الشوارع (OpenStreetMap) والقمر الصناعي (Esri)، بدون مفاتيح */
+function tiles(L) { const st = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap', className: 'tl-street' }),
+    sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '&copy; Esri' });
+  return { addTo(map) { st.addTo(map); L.control.layers({ 'الخريطة': st, 'قمر صناعي': sat }, null, { position: 'topright' }).addTo(map); return map; } }; }
 const pinIcon = (L, cls, txt) => L.divIcon({ className: '', html: `<span class="mpin ${cls}"><b>${txt || ''}</b></span>`, iconSize: [30, 38], iconAnchor: [15, 36], popupAnchor: [0, -32] });
 
 /* points: [{ lat, lng, label, kind: 'tech'|'office'|'sub'|'me' }] */
