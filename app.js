@@ -1,7 +1,8 @@
 'use strict';
 /* ===== أدوات ===== */
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const noH = s => String(s ?? '').replace(/[\u064B-\u0652\u0670]/g, '');
+const esc = s => noH(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const pad = n => String(n).padStart(2, '0');
 const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -22,7 +23,7 @@ const mapUrl = l => `https://maps.google.com/?q=${l.lat},${l.lng}`;
 
 /* ===== البيانات ===== */
 const STATUS = { open: ['مفتوحة', 'open'], prog: ['قيد العمل', 'prog'], res: ['بانتظار التأكيد', 'res'], closed: ['مغلقة', 'closed'] };
-const FAULT = { device: ['جهاز المشترك', 'i-phone'], router: ['الراوتر', 'i-router'], fiber: ['الكيبل الضوئي', 'i-fiber'], prov: ['المزوّد', 'i-globe'] };
+const FAULT = { device: ['جهاز المشترك', 'i-phone'], router: ['الراوتر', 'i-router'], fiber: ['الكيبل الضوئي', 'i-fiber'], prov: ['المزود', 'i-globe'] };
 const TYPES = ['انقطاع الخدمة', 'بطء الإنترنت', 'ضعف الإشارة', 'تبديل راوتر', 'قطع كيبل', 'نصب جديد', 'نقل خط', 'أخرى'];
 let DB = { presence: {}, users: [], tickets: [], att: [], alerts: [], ded: [], log: [], settings: { office: { lat: 0, lng: 0, radius: 150, set: false }, repeatDays: 30, ticketVal: 0 } };
 const save = () => STORE.save();
@@ -61,30 +62,30 @@ const theme = localStorage.getItem('sat_theme') || (matchMedia('(prefers-color-s
 document.documentElement.dataset.theme = theme;
 function toggleTheme() { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('sat_theme', t); }
 function logo(cls = '', full = false) { const f = full ? 'full' : 'mark'; return `<img class="logo-l ${cls}" src="${f}.png" alt="صدى الوتد"><img class="logo-d ${cls}" src="${f}-d.png" alt="صدى الوتد">`; }
-/* مدة الدوام الفعلية: من الحضور حتى الانصراف (أو الآن) مطروحاً منها فترات الانقطاع */
+/* مدة الدوام الفعلية: من الحضور حتى الانصراف (أو الآن) مطروحا منها فترات الانقطاع */
 function attDur(a) { if (!a || !a.in) return 0; const end = a.out ? a.out.at : (a.day === dayKey(Date.now()) ? Date.now() : a.in.at); return Math.max(0, end - a.in.at - (a.gaps || []).reduce((s, g) => s + (g.to - g.from), 0)); }
-/* التأجيل: ساعة واحدة ثم يُعاد فتح التذكرة تلقائياً */
+/* التأجيل: ساعة واحدة ثم يعاد فتح التذكرة تلقائيا */
 const POSTH = 36e5, postUntil = t => t.postponed ? (t.postponed.until || t.postponed.at + POSTH) : 0;
 const isPost = t => !!(t.postponed && t.status !== 'closed' && postUntil(t) > Date.now());
 function sweepPost() { if (!ME) return; let ch = false;
   DB.tickets.forEach(t => { if (!t.postponed || isPost(t)) return; if (ME.role === 'tech' && t.techId !== ME.id) return; const id = 'rp_' + t.postponed.at;
-    if (!t.updates.some(u => u.id === id)) t.updates.push({ id, at: postUntil(t), by: t.techId || ME.id, kind: 'sys', text: 'انتهت مدة التأجيل وأُعيد فتح التذكرة تلقائياً' }); delete t.postponed; ch = true; });
+    if (!t.updates.some(u => u.id === id)) t.updates.push({ id, at: postUntil(t), by: t.techId || ME.id, kind: 'sys', text: 'انتهت مدة التأجيل وأعيد فتح التذكرة تلقائيا' }); delete t.postponed; ch = true; });
   if (ch) save(); }
 setInterval(() => { sweepPost(); }, 30000);
 /* إشعار المكتب عند تأجيل تذكرة جديدة */
 let POSTSEEN = null;
 function notifyPost() { if (!ME || ME.role === 'tech') return; const cur = DB.tickets.filter(isPost).map(t => t.id + ':' + t.postponed.at);
   if (POSTSEEN === null) { POSTSEEN = new Set(cur); return; }
-  cur.forEach(k => { if (POSTSEEN.has(k)) return; POSTSEEN.add(k); const t = DB.tickets.find(x => x.id === k.split(':')[0]); if (t) toast(`أجّل ${U(t.techId).name} التذكرة #${t.no}: ${t.postponed.reason}`, 'warn'); }); }
+  cur.forEach(k => { if (POSTSEEN.has(k)) return; POSTSEEN.add(k); const t = DB.tickets.find(x => x.id === k.split(':')[0]); if (t) toast(`أجل ${U(t.techId).name} التذكرة #${t.no}: ${t.postponed.reason}`, 'warn'); }); }
 function boot() {
-  if (!STORE.init()) return msgScreen('النظام غير مهيأ', 'لم تُضبط إعدادات قاعدة البيانات بعد.');
+  if (!STORE.init()) return msgScreen('النظام غير مهيأ', 'لم تضبط إعدادات قاعدة البيانات بعد.');
   msgScreen('', '', true);
   AUTH.onAuthStateChanged(authed); }
 async function authed(fu) { if (STORE.busy) return;
     if (!fu) { STORE.reset(); ME = null; stopWatch(); return (await STORE.setupDone()) ? renderLogin() : renderSetup(); }
-    try { const d = await FS.doc('users/' + fu.uid).get(); if (!d.exists || d.data().off) { await AUTH.signOut(); return renderLogin(d.exists ? 'هذا الحساب موقوف، راجع المدير' : 'الحساب غير مسجّل في النظام'); }
+    try { const d = await FS.doc('users/' + fu.uid).get(); if (!d.exists || d.data().off) { await AUTH.signOut(); return renderLogin(d.exists ? 'هذا الحساب موقوف، راجع المدير' : 'الحساب غير مسجل في النظام'); }
       ME = Object.assign(d.data(), { id: fu.uid }); STORE.start(ME); if (ME.role === 'tech') setTimeout(() => window.tPing && tPing(), 500); ME.role === 'tech' ? renderTech() : renderDesk(); }
-    catch (e) { console.warn(e); msgScreen('تعذّر الاتصال', 'تحقق من الإنترنت ثم أعد المحاولة.'); } }
+    catch (e) { console.warn(e); msgScreen('تعذر الاتصال', 'تحقق من الإنترنت ثم أعد المحاولة.'); } }
 function msgScreen(t, p, load) { $('#root').innerHTML = `<div class="msgs">${load ? '<div class="spin"></div>' : `<img src="mark.png" alt=""><h2>${t}</h2><p>${p}</p><button class="btn grad" onclick="location.reload()">إعادة المحاولة</button>`}</div>`; }
 /* عند وصول أي تغيير من قاعدة البيانات */
 function onData() { if (!ME) return; sweepPost(); notifyPost(); const n = DB.users.find(u => u.id === ME.id); if (n) { if (n.off) return AUTH.signOut(); ME = n; }
@@ -96,7 +97,7 @@ function renderPageOrDesk() { renderDesk(); }
 /* ===== تسجيل الدخول ===== */
 function renderLogin(err) { clearOverlays(); const y = new Date().getFullYear(); $('#root').innerHTML = `<div id="login">
   <aside class="lg-side"><div class="lg-brand"><img src="mark-d.png" alt=""><div><b>صدى الوتد</b><small>لحلول التقنية والطاقة</small></div></div>
-   <div class="lg-copy"><span class="lg-pill">${ic('tk')}نظام إدارة الصيانة والفنيين</span><h2>كل تذكرة موثّقة،<br>وكل فني في مكانه الصحيح.</h2><p>متابعة الأعطال من لحظة البلاغ حتى التأكد من حلّها، مع حضور مرتبط بموقع المكتب وتقارير شهرية جاهزة.</p></div>
+   <div class="lg-copy"><span class="lg-pill">${ic('tk')}نظام إدارة الصيانة والفنيين</span><h2>كل تذكرة موثقة،<br>وكل فني في مكانه الصحيح.</h2><p>متابعة الأعطال من لحظة البلاغ حتى التأكد من حلها، مع حضور مرتبط بموقع المكتب وتقارير شهرية جاهزة.</p></div>
    <div class="lg-mock" aria-hidden="true">
     <div class="mk mk1"><div class="mk-h"><span class="num">#1024</span><span class="mk-b ok">تم الحل</span></div><b>انقطاع الخدمة</b><small>حي العسكري · الكيبل الضوئي</small><div class="mk-sig"><span class="num">-19.7</span> dBm <i></i></div></div>
     <div class="mk mk2"><span class="mk-ic">${ic('fp')}</span><div><b>تسجيل الحضور</b><small>ضمن نطاق المكتب · <span class="num">08:57</span></small></div><span class="mk-ck">${ic('ck')}</span></div>
@@ -104,20 +105,20 @@ function renderLogin(err) { clearOverlays(); const y = new Date().getFullYear();
    </div>
    <div class="lg-foot">© ${y} صدى الوتد. جميع الحقوق محفوظة.</div></aside>
   <main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
-   <div class="lg-box"><div class="lgo">${logo('', true)}</div><h1>مرحباً بعودتك</h1><p>سجّل الدخول للوصول إلى لوحة الصيانة</p>
+   <div class="lg-box"><div class="lgo">${logo('', true)}</div><h1>مرحبا بعودتك</h1><p>سجل الدخول للوصول إلى لوحة الصيانة</p>
    <form class="lg-form" id="lgF" autocomplete="on"><div class="fld"><label>اسم المستخدم</label><div class="inp-ic">${ic('user')}<input class="inp" id="lgU" autocomplete="username" autocapitalize="off" dir="auto" placeholder="أدخل اسم المستخدم"></div></div>
    <div class="fld"><label>كلمة المرور</label><div class="inp-ic">${ic('lock')}<input class="inp" id="lgP" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" class="eye" data-eye title="إظهار كلمة المرور">${ic('eye')}</button></div></div>
-   <label class="rem"><input type="checkbox" id="lgR" checked> تذكّرني على هذا الجهاز</label>
+   <label class="rem"><input type="checkbox" id="lgR" checked> تذكرني على هذا الجهاز</label>
    <button class="btn grad lg blk">تسجيل الدخول</button><div class="lg-err" id="lgE">${err || ''}</div></form>
    <div class="foot">© ${y} صدى الوتد لحلول التقنية والطاقة</div></div></main></div>`;
   $('#lgF').onsubmit = async e => { e.preventDefault(); const u = $('#lgU').value.trim().toLowerCase(), p = $('#lgP').value, btn = $('#lgF .btn'); if (!u || !p) return;
-    btn.disabled = true; btn.textContent = 'جارٍ التحقق…';
+    btn.disabled = true; btn.textContent = 'جار التحقق…';
     try { await AUTH.setPersistence($('#lgR').checked ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); await AUTH.signInWithEmailAndPassword(emailOf(u), p); }
     catch (x) { btn.disabled = false; btn.textContent = 'تسجيل الدخول'; $('#lgE').textContent = AUTH_ERR(x.code); $('#lgP').value = ''; $('.lg-box').classList.remove('shake'); void $('.lg-box').offsetWidth; $('.lg-box').classList.add('shake'); } };
   $('[data-eye]').onclick = () => { const i = $('#lgP'); i.type = i.type === 'password' ? 'text' : 'password'; };
   $('[data-ltheme]').onclick = () => { toggleTheme(); renderLogin(); };
 }
-/* إزالة أي طبقة معلّقة فوق الصفحة (القائمة الجانبية، النوافذ، التأكيدات) */
+/* إزالة أي طبقة معلقة فوق الصفحة (القائمة الجانبية، النوافذ، التأكيدات) */
 function clearOverlays() { document.querySelectorAll('.scrim,.mdl,.dlg,.lb,.drw-wrap').forEach(x => x.remove()); document.body.style.overflow = ''; }
 function logout() { clearOverlays(); stopWatch(); STORE.ping('out'); setTimeout(() => AUTH.signOut(), 300); }
 /* الإعداد الأول: إنشاء حساب المدير */
@@ -131,7 +132,7 @@ function renderSetup() { clearOverlays(); $('#root').innerHTML = `<div id="login
   $('[data-ltheme]').onclick = () => { toggleTheme(); renderSetup(); };
   $('#stF').onsubmit = async e => { e.preventDefault(); const n = $('#stN').value.trim(), u = $('#stU').value.trim().toLowerCase(), p = $('#stP').value, er = t => $('#lgE').textContent = t;
     if (!n || !u || !p) return er('أكمل جميع الحقول'); if (!USER_RE.test(u)) return er('اسم المستخدم بالأحرف الإنكليزية والأرقام فقط'); if (p.length < 6) return er('كلمة المرور 6 أحرف على الأقل'); if (p !== $('#stP2').value) return er('كلمتا المرور غير متطابقتين');
-    const b = $('#stF .btn'); b.disabled = true; b.textContent = 'جارٍ الإنشاء…'; try { await STORE.setup(n, u, p); } catch (x) { console.warn(x); b.disabled = false; b.textContent = 'إنشاء الحساب والدخول'; er(x.code ? AUTH_ERR(x.code) : 'تعذّر الإنشاء، تأكد من نشر قواعد الحماية'); } }; }
+    const b = $('#stF .btn'); b.disabled = true; b.textContent = 'جار الإنشاء…'; try { await STORE.setup(n, u, p); } catch (x) { console.warn(x); b.disabled = false; b.textContent = 'إنشاء الحساب والدخول'; er(x.code ? AUTH_ERR(x.code) : 'تعذر الإنشاء، تأكد من نشر قواعد الحماية'); } }; }
 const USER_RE = /^[a-z0-9._-]{3,30}$/;
 /* تغيير كلمة المرور للحساب الحالي */
 function passSheet() { const m = modal('تغيير كلمة المرور', `<div class="fld"><label>كلمة المرور الحالية</label><input class="inp" id="cpO" type="password" autocomplete="current-password"></div><div class="fld"><label>كلمة المرور الجديدة</label><input class="inp" id="cpN" type="password" autocomplete="new-password" placeholder="6 أحرف على الأقل"></div>`, `<button class="btn grad" data-ok>حفظ</button><button class="btn sec" data-close>إلغاء</button>`);

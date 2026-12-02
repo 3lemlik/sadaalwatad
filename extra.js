@@ -23,7 +23,7 @@ let LL = null;
 function loadMap() {
   if (LL) return LL;
   LL = new Promise((res, rej) => { const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(c);
-    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = () => res(window.L); s.onerror = () => { LL = null; rej(new Error('تعذّر تحميل الخريطة، تحقق من الاتصال')); }; document.head.appendChild(s); });
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = () => res(window.L); s.onerror = () => { LL = null; rej(new Error('تعذر تحميل الخريطة، تحقق من الاتصال')); }; document.head.appendChild(s); });
   return LL;
 }
 /* طبقتان: خريطة الشوارع (OpenStreetMap) والقمر الصناعي (Esri)، بدون مفاتيح */
@@ -35,8 +35,8 @@ const pinIcon = (L, cls, txt) => L.divIcon({ className: '', html: `<span class="
 /* points: [{ lat, lng, label, kind: 'tech'|'office'|'sub'|'me' }] */
 async function mapView(title, points, opts = {}) {
   const m = document.createElement('div'); m.className = 'mdl mapm';
-  m.innerHTML = `<div class="mbox wide"><div class="mh"><h3>${title}</h3><span class="sp" style="flex:1"></span><button class="btn sec sm" data-me>${ic('pin')}موقعي</button><button class="ib" data-close>${ic('x')}</button></div><div class="mapw"><div class="map" id="mapC"><div class="map-l">جارٍ تحميل الخريطة…</div></div></div>
-    <div class="mf map-f">${points.length ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${points[0].lat},${points[0].lng}">${ic('map')}الاتجاهات في خرائط Google</a>` : ''}<span class="hint">${points.length ? points.length + ' ' + (points.length === 1 ? 'موقع' : 'مواقع') : 'لا توجد مواقع مسجّلة'}</span></div></div>`;
+  m.innerHTML = `<div class="mbox wide"><div class="mh"><h3>${title}</h3><span class="sp" style="flex:1"></span><button class="btn sec sm" data-me>${ic('pin')}موقعي</button><button class="ib" data-close>${ic('x')}</button></div><div class="mapw"><div class="map" id="mapC"><div class="map-l">جار تحميل الخريطة…</div></div></div>
+    <div class="mf map-f">${points.length ? `<a class="btn sec sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${points[0].lat},${points[0].lng}">${ic('map')}الاتجاهات في خرائط Google</a>` : ''}<span class="hint">${points.length ? points.length + ' ' + (points.length === 1 ? 'موقع' : 'مواقع') : 'لا توجد مواقع مسجلة'}</span></div></div>`;
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
   document.body.appendChild(m);
   let L; try { L = await loadMap(); } catch (x) { m.querySelector('.map-l').textContent = x.message; return; }
@@ -55,7 +55,7 @@ async function mapView(title, points, opts = {}) {
 /* اختيار موقع المكتب على الخريطة */
 async function officePicker(cb) {
   const o = DB.settings.office, m = document.createElement('div'); m.className = 'mdl mapm';
-  m.innerHTML = `<div class="mbox wide"><div class="mh"><h3>تحديد موقع المكتب</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div><div class="mapw"><div class="map" id="mapC"><div class="map-l">جارٍ تحميل الخريطة…</div></div><div class="map-tip">اضغط على الخريطة أو اسحب الدبوس لتحديد المكتب</div></div>
+  m.innerHTML = `<div class="mbox wide"><div class="mh"><h3>تحديد موقع المكتب</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div><div class="mapw"><div class="map" id="mapC"><div class="map-l">جار تحميل الخريطة…</div></div><div class="map-tip">اضغط على الخريطة أو اسحب الدبوس لتحديد المكتب</div></div>
     <div class="mf"><button class="btn grad" data-ok>${ic('ck')}اعتماد هذا الموقع</button><button class="btn sec" data-me>${ic('pin')}موقعي الحالي</button><span class="sp" style="flex:1"></span><label class="hint" style="display:flex;align-items:center;gap:8px">نصف القطر <input class="inp num" id="pkR" type="number" min="30" max="2000" value="${o.radius || 150}" style="width:90px;height:38px" dir="ltr"> م</label></div></div>`;
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
   document.body.appendChild(m);
@@ -71,16 +71,16 @@ async function officePicker(cb) {
   setTimeout(() => map.invalidateSize(), 250);
 }
 
-/* كل روابط «موقع» المسجّلة تفتح الخريطة داخل التطبيق */
+/* كل روابط «موقع» المسجلة تفتح الخريطة داخل التطبيق */
 document.addEventListener('click', e => { const a = e.target.closest('a[href*="maps.google.com/?q="]'); if (!a || !ME) return;
   const mm = a.href.match(/q=(-?[\d.]+),(-?[\d.]+)/); if (!mm) return; e.preventDefault(); e.stopPropagation();
   mapView(a.dataset.title || 'الموقع على الخريطة', [{ lat: +mm[1], lng: +mm[2], label: a.dataset.label || a.textContent.trim(), kind: a.dataset.kind || 'tech' }]); }, true);
 
 /* خريطة التذكرة: كل المواقع التي أرسلها الفني */
 function ticketMap(t) { const pts = t.updates.filter(u => u.loc).map((u, i) => ({ lat: u.loc.lat, lng: u.loc.lng, acc: u.loc.acc, n: i + 1, kind: u.kind === 'arr' ? 'sub' : 'tech', label: `<b>${esc(u.text)}</b>${esc(U(u.by).name)} · ${dfmt(u.at)}` }));
-  if (!pts.length) return toast('لا توجد مواقع مسجّلة لهذه التذكرة بعد'); mapView(`مواقع التذكرة #${t.no}`, pts, { office: false }); }
+  if (!pts.length) return toast('لا توجد مواقع مسجلة لهذه التذكرة بعد'); mapView(`مواقع التذكرة #${t.no}`, pts, { office: false }); }
 
-/* ===== صورة موثّقة: الختم بالموقع والوقت على الصورة نفسها ===== */
+/* ===== صورة موثقة: الختم بالموقع والوقت على الصورة نفسها ===== */
 const LOGO_W = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'mark-d.png'; });
 /* يرسم بطاقة الختم أعلى يمين الصورة: الشعار، الفني، الوقت، الإحداثيات */
 async function drawStamp(x, W, H, loc, info) {
@@ -105,12 +105,12 @@ async function drawStamp(x, W, H, loc, info) {
   x.restore();
 }
 function stampLines(loc, info, now) { return [`الفني: ${info.tech}`, `${DAYS[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]} ${now.getFullYear()} · ${hm(now).replace(/[\u2066-\u2069]/g, '')}`,
-  loc ? `\u2066${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}\u2069 · الدقة ${Math.round(loc.acc || 0)} م` : 'جارٍ تحديد الموقع…', `تذكرة #${info.no} · ${info.place}`]; }
+  loc ? `\u2066${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}\u2069 · الدقة ${Math.round(loc.acc || 0)} م` : 'جار تحديد الموقع…', `تذكرة #${info.no} · ${info.place}`]; }
 function stampPhoto(file, loc, info) {
   return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image();
     im.onload = async () => { const s = Math.min(1, 1280 / Math.max(im.width, im.height)), W = Math.round(im.width * s), H = Math.round(im.height * s), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
       x.drawImage(im, 0, 0, W, H); URL.revokeObjectURL(u); await drawStamp(x, W, H, loc, info); res(c.toDataURL('image/jpeg', .72)); };
-    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('تعذّرت قراءة الصورة')); }; im.src = u; });
+    im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('تعذرت قراءة الصورة')); }; im.src = u; });
 }
 
 /* كاميرا داخل التطبيق: الختم ظاهر مباشرة أثناء التصوير */
@@ -120,15 +120,15 @@ function openCam(info) {
     let facing = 'environment', stream = null, loc = null, wid = null, tick = null;
     const d = document.createElement('div'); d.className = 'cam';
     d.innerHTML = `<video playsinline autoplay muted></video><div class="cam-st"><div class="cam-h"><div><b>صدى الوتد</b><small>لحلول التقنية والطاقة</small></div><img src="mark-d.png" alt=""></div><i></i><div class="cam-l"></div></div>
-      <div class="cam-msg">جارٍ تشغيل الكاميرا…</div><div class="cam-bar"><button class="cam-x" data-cx>${ic('x')}</button><button class="cam-sh" data-cs aria-label="التقاط"><span></span></button><button class="cam-x" data-cf>${ic('swap')}</button></div>`;
+      <div class="cam-msg">جار تشغيل الكاميرا…</div><div class="cam-bar"><button class="cam-x" data-cx>${ic('x')}</button><button class="cam-sh" data-cs aria-label="التقاط"><span></span></button><button class="cam-x" data-cf>${ic('swap')}</button></div>`;
     document.body.appendChild(d); const v = d.querySelector('video'), L = d.querySelector('.cam-l'), msg = d.querySelector('.cam-msg');
     const draw = () => { L.innerHTML = stampLines(loc, info, new Date()).map((t, i) => `<div class="${i ? '' : 'b'}">${esc(t)}</div>`).join(''); };
     const stop = () => { stream && stream.getTracks().forEach(t => t.stop()); stream = null; };
     const close = r => { stop(); clearInterval(tick); if (wid !== null) navigator.geolocation.clearWatch(wid); d.remove(); res(r); };
-    const start = async () => { stop(); try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }); v.srcObject = stream; await v.play().catch(() => { }); msg.style.display = loc ? 'none' : ''; msg.textContent = loc ? '' : 'جارٍ تحديد الموقع…'; v.classList.toggle('mir', facing === 'user'); }
+    const start = async () => { stop(); try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } }, audio: false }); v.srcObject = stream; await v.play().catch(() => { }); msg.style.display = loc ? 'none' : ''; msg.textContent = loc ? '' : 'جار تحديد الموقع…'; v.classList.toggle('mir', facing === 'user'); }
       catch (e) { d.remove(); clearInterval(tick); if (wid !== null) navigator.geolocation.clearWatch(wid); rej(e); } };
     draw(); tick = setInterval(draw, 1000);
-    if (navigator.geolocation) wid = navigator.geolocation.watchPosition(p => { loc = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy) }; msg.style.display = 'none'; draw(); }, e => { msg.style.display = ''; msg.textContent = e.code === 1 ? 'يجب السماح باستخدام الموقع' : 'شغّل خدمة الموقع لالتقاط الصورة'; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+    if (navigator.geolocation) wid = navigator.geolocation.watchPosition(p => { loc = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy) }; msg.style.display = 'none'; draw(); }, e => { msg.style.display = ''; msg.textContent = e.code === 1 ? 'يجب السماح باستخدام الموقع' : 'شغل خدمة الموقع لالتقاط الصورة'; }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
     await start();
     d.addEventListener('click', async e => {
       if (e.target.closest('[data-cx]')) return close(null);

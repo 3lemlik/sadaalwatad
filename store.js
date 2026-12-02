@@ -1,5 +1,5 @@
 /* ===== الربط بقاعدة البيانات (Firebase) =====
-   البيانات تبقى بنفس شكل DB في الذاكرة، والحفظ يرسل فقط ما تغيّر. */
+   البيانات تبقى بنفس شكل DB في الذاكرة، والحفظ يرسل فقط ما تغير. */
 const DOMAIN = 'sadaalwatad.app';
 const emailOf = u => String(u).trim().toLowerCase() + '@' + DOMAIN;
 const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log'];
@@ -19,7 +19,7 @@ const STORE = {
     return true;
   },
   reset() { this.unsubs.forEach(u => u()); this.unsubs = []; this.known = {}; this.owners = {}; this.knownSet = ''; this.ready = false; COLS.forEach(c => DB[c] = []); },
-  /* يستقبل التغييرات ويحدّث العناصر في مكانها حتى تبقى المراجع المفتوحة صالحة */
+  /* يستقبل التغييرات ويحدث العناصر في مكانها حتى تبقى المراجع المفتوحة صالحة */
   owners: {},
   apply(col, snap, lk) {
     const K = this.known[col] || (this.known[col] = {}), O = this.owners[col] || (this.owners[col] = {});
@@ -52,7 +52,7 @@ const STORE = {
   },
   changed() { clearTimeout(this.rTimer); this.rTimer = setTimeout(() => window.onData && onData(), 250); },
   err(e) { console.warn(e); if (e && e.code === 'permission-denied') { toast('لا تملك صلاحية الوصول، راجع المدير', 'bad'); } },
-  /* الحفظ: يقارن كل عنصر بآخر نسخة معروفة ويرسل المتغيّر فقط */
+  /* الحفظ: يقارن كل عنصر بآخر نسخة معروفة ويرسل المتغير فقط */
   async save() {
     if (!FS || !ME) return; const ops = [];
     DB.tickets.forEach(t => (t.updates || []).forEach(u => { if (u.photo && u.photo.startsWith('data:')) { const pid = uid() + uid(); PHC[pid] = u.photo; ops.push(['set', 'photos/' + pid, { d: u.photo, tk: t.id, by: ME.id, at: Date.now() }]); u.photo = 'ph:' + pid; } }));
@@ -61,7 +61,7 @@ const STORE = {
       if (DELETABLE.includes(col)) Object.keys(K).forEach(id => { if (!seen[id]) { ops.push(['del', col + '/' + id]); delete K[id]; } }); });
     const ss = stable(DB.settings); if (ss !== this.knownSet && ME.role === 'admin') { ops.push(['set', 'settings/main', clean(DB.settings)]); this.knownSet = ss; }
     for (let i = 0; i < ops.length; i += 400) { const b = FS.batch(); ops.slice(i, i + 400).forEach(([k, p, d]) => k === 'set' ? b.set(FS.doc(p), d) : b.delete(FS.doc(p)));
-      try { await b.commit(); } catch (e) { console.warn(e); toast(e.code === 'permission-denied' ? 'لم يُحفظ التعديل: لا تملك الصلاحية' : 'تعذّر الحفظ، تحقق من الاتصال', 'bad'); } }
+      try { await b.commit(); } catch (e) { console.warn(e); toast(e.code === 'permission-denied' ? 'لم يحفظ التعديل: لا تملك الصلاحية' : 'تعذر الحفظ، تحقق من الاتصال', 'bad'); } }
   },
   async nextNo() { const r = FS.doc('meta/counter'); return FS.runTransaction(async tx => { const s = await tx.get(r), n = (s.exists ? s.data().no : 1000) + 1; tx.set(r, { no: n }); return n; }); },
   /* إنشاء حساب جديد دون تسجيل خروج المدير */
@@ -84,7 +84,7 @@ const STORE = {
   async changePass(oldP, newP) { const u = AUTH.currentUser; await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, oldP)); await u.updatePassword(newP); }
 };
 
-/* الصور تُحفظ منفصلة وتُجلب عند العرض */
+/* الصور تحفظ منفصلة وتجلب عند العرض */
 const phId = p => p && p.startsWith('ph:') ? p.slice(3) : '';
 const PH_BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=';
 function phSrc(p) { if (!p) return ''; const id = phId(p); if (!id) return p; if (PHC[id]) return PHC[id];
@@ -92,4 +92,4 @@ function phSrc(p) { if (!p) return ''; const id = phId(p); if (!id) return p; if
   return PH_BLANK; }
 const phImg = p => `<img src="${phSrc(p)}" data-phid="${phId(p)}" data-zoom alt="">`;
 
-const AUTH_ERR = c => ({ 'auth/wrong-password': 'بيانات الدخول غير صحيحة', 'auth/user-not-found': 'بيانات الدخول غير صحيحة', 'auth/invalid-credential': 'بيانات الدخول غير صحيحة', 'auth/invalid-login-credentials': 'بيانات الدخول غير صحيحة', 'auth/invalid-email': 'اسم المستخدم غير صالح', 'auth/too-many-requests': 'محاولات كثيرة، حاول بعد قليل', 'auth/network-request-failed': 'لا يوجد اتصال بالإنترنت', 'auth/email-already-in-use': 'اسم المستخدم مستخدم مسبقاً', 'auth/weak-password': 'كلمة المرور قصيرة، 6 أحرف على الأقل' }[c] || 'حدث خطأ، حاول مرة أخرى');
+const AUTH_ERR = c => ({ 'auth/wrong-password': 'بيانات الدخول غير صحيحة', 'auth/user-not-found': 'بيانات الدخول غير صحيحة', 'auth/invalid-credential': 'بيانات الدخول غير صحيحة', 'auth/invalid-login-credentials': 'بيانات الدخول غير صحيحة', 'auth/invalid-email': 'اسم المستخدم غير صالح', 'auth/too-many-requests': 'محاولات كثيرة، حاول بعد قليل', 'auth/network-request-failed': 'لا يوجد اتصال بالإنترنت', 'auth/email-already-in-use': 'اسم المستخدم مستخدم مسبقا', 'auth/weak-password': 'كلمة المرور قصيرة، 6 أحرف على الأقل' }[c] || 'حدث خطأ، حاول مرة أخرى');
