@@ -5,9 +5,9 @@ function renderTech() { if (TT) return techTicket(TT);
   const on = a && a.in && !a.out, h = new Date().getHours();
   let body = '';
   if (TP === 'home') body = `<div class="card att-card"><div class="row"><div style="flex:1"><div class="st">${on ? 'في الدوام منذ ' + hm(a.in.at) : a && a.out ? 'انتهى دوامك اليوم' : 'لم تسجّل حضورك بعد'}</div><div class="clk num" id="tClk">${hm(Date.now())}</div></div>
-     ${a && a.out ? `<span class="bdg closed">${durTxt(a.out.at - a.in.at)}</span>` : `<button class="btn ${on ? 'sec' : 'grad'} lg" data-t="punch">${ic('fp')}${on ? 'تسجيل الانصراف' : 'تسجيل الحضور'}</button>`}</div>
+     ${a && a.out ? `<button class="btn sec" data-t="punch">${ic('fp')}استئناف الدوام</button>` : `<button class="btn ${on ? 'sec' : 'grad'} lg" data-t="punch">${ic('fp')}${on ? 'تسجيل الانصراف' : 'تسجيل الحضور'}</button>`}</div>
      ${LOCBAD && on ? `<div class="warnbox" style="margin-top:12px;background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)">${ic('alert')}<div><b style="color:var(--bad)">خدمة الموقع متوقفة</b><span class="hint">لن يُحتسب دوامك حتى تعيد تفعيلها، وقد أُبلغت الإدارة.</span></div></div>` : ''}
-     <div class="att-steps"><div><b>${t12((ME.shift || {}).start || '09:00')}</b>بداية الدوام</div><div><b>${t12((ME.shift || {}).end || '17:00')}</b>نهاية الدوام</div><div><b class="num">${on ? durTxt(Date.now() - a.in.at) : a && a.out ? durTxt(a.out.at - a.in.at) : '—'}</b>مدة اليوم</div></div></div>
+     <div class="att-steps"><div><b>${t12((ME.shift || {}).start || '09:00')}</b>بداية الدوام</div><div><b>${t12((ME.shift || {}).end || '17:00')}</b>نهاية الدوام</div><div><b class="num">${a && a.in ? durTxt(attDur(a)) : '—'}</b>مدة اليوم</div></div></div>
     <div class="stat3"><div><b class="num">${act.length}</b><small>تذاكر نشطة</small></div><div><b class="num">${s.net}</b><small>صافي الشهر</small></div><div><b class="num">${s.visits}</b><small>زيارات الشهر</small></div></div>
     <div class="tsec"><h3>تذاكري النشطة</h3><small>${act.length ? 'الأحدث أولاً' : ''}</small></div>${act.length ? act.sort((x, y) => (y.prio === 'urgent') - (x.prio === 'urgent') || y.at - x.at).map(tkCard).join('') : `<div class="card empty">لا توجد تذاكر مسندة إليك حالياً.</div>`}`;
   else if (TP === 'list') { const L = mine.filter(t => TKF === 'active' ? t.status !== 'closed' : t.status === 'closed').sort((x, y) => y.at - x.at); body = `<div class="seg" style="align-self:flex-start"><button data-tkf="active" class="${TKF === 'active' ? 'on' : ''}">النشطة</button><button data-tkf="closed" class="${TKF === 'closed' ? 'on' : ''}">المغلقة</button></div>${L.length ? L.map(tkCard).join('') : '<div class="card empty">لا توجد تذاكر.</div>'}`; }
@@ -34,10 +34,12 @@ function getLoc() { return new Promise((res, rej) => { if (!navigator.geolocatio
 function startWatch() { if (WATCH !== null || !navigator.geolocation) return; WATCH = navigator.geolocation.watchPosition(() => { if (LOCBAD) { LOCBAD = 0; if (TP === 'home' && !TT) renderTech(); } }, e => { if (e.code === 1 || e.code === 2) locOff(); }, { enableHighAccuracy: false, maximumAge: 60000, timeout: 120000 }); }
 function stopWatch() { if (WATCH !== null && navigator.geolocation) navigator.geolocation.clearWatch(WATCH); WATCH = null; }
 function locOff() { if (LOCBAD) return; LOCBAD = Date.now(); const a = attToday(ME.id); if (!a || !a.in || a.out) return; if (!DB.alerts.some(x => x.tid === ME.id && x.status === 'pending' && dayKey(x.at) === dayKey(Date.now()))) { DB.alerts.push({ id: uid(), tid: ME.id, at: Date.now(), type: 'locoff', status: 'pending', note: 'أوقف خدمة الموقع أثناء الدوام' }); save(); } if (TP === 'home' && !TT) renderTech(); }
-async function punch() { const a = attToday(ME.id), out = a && a.in && !a.out; toast('جارٍ التحقق من موقعك…');
+async function punch() { const a = attToday(ME.id), out = a && a.in && !a.out, resume = a && a.in && a.out;
+  if (out && !confirm('تأكيد تسجيل الانصراف وإنهاء دوام اليوم؟')) return; toast('جارٍ التحقق من موقعك…');
   let loc; try { loc = await getLoc(); } catch (e) { return toast(e.message, 'bad'); }
   const d = distM(loc, DB.settings.office); if (d > DB.settings.office.radius + Math.min(loc.acc || 0, 60)) return toast(`لا يمكن التسجيل خارج المكتب، أنت على بعد ${fmtN(d)} م`, 'bad');
-  if (out) { a.out = { at: Date.now(), loc }; stopWatch(); toast('تم تسجيل الانصراف، يعطيك العافية', 'ok'); } else { DB.att.push({ id: uid(), tid: ME.id, day: dayKey(Date.now()), in: { at: Date.now(), loc }, out: null }); LOCBAD = 0; toast('تم تسجيل الحضور', 'ok'); }
+  if (resume) { (a.gaps = a.gaps || []).push({ from: a.out.at, to: Date.now() }); a.out = null; LOCBAD = 0; toast('تم استئناف الدوام', 'ok'); }
+  else if (out) { a.out = { at: Date.now(), loc }; stopWatch(); toast('تم تسجيل الانصراف، يعطيك العافية', 'ok'); } else { DB.att.push({ id: uid(), tid: ME.id, day: dayKey(Date.now()), in: { at: Date.now(), loc }, out: null }); LOCBAD = 0; toast('تم تسجيل الحضور', 'ok'); }
   save(); renderTech(); }
 
 /* صفحة التذكرة للفني */

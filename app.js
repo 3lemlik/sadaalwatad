@@ -39,7 +39,7 @@ function techStats(tid, mk = monthKey(Date.now())) {
   const ded = DB.ded.filter(d => d.tid === tid && monthKey(d.at) === mk).reduce((a, d) => a + d.n, 0);
   const A = DB.att.filter(a => a.tid === tid && a.day.slice(0, 7) === mk), u = U(tid), sh = u.shift || { start: '09:00', end: '17:00' };
   const shiftMin = (() => { const [a, b] = sh.start.split(':').map(Number), [c, d] = sh.end.split(':').map(Number); return (c * 60 + d) - (a * 60 + b); })();
-  let work = 0, extra = 0, days = 0, late = 0; A.forEach(a => { if (!a.in) return; days++; const end = a.out ? a.out.at : (a.day === dayKey(Date.now()) ? Date.now() : a.in.at); const m = (end - a.in.at) / 6e4; work += m; extra += Math.max(0, m - shiftMin); const [h, mi] = sh.start.split(':').map(Number), s = new Date(a.in.at); if (s.getHours() * 60 + s.getMinutes() > h * 60 + mi + 10) late++; });
+  let work = 0, extra = 0, days = 0, late = 0; A.forEach(a => { if (!a.in) return; days++; const m = attDur(a) / 6e4; work += m; extra += Math.max(0, m - shiftMin); const [h, mi] = sh.start.split(':').map(Number), s = new Date(a.in.at); if (s.getHours() * 60 + s.getMinutes() > h * 60 + mi + 10) late++; });
   const absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && monthKey(x.at) === mk).length;
   return { closed, visits, ded, net: Math.max(0, closed - ded), open: T.filter(t => t.status !== 'closed').length, workMin: work, extraMin: extra, days, late, absent, shiftMin, newM: T.filter(inM).length };
 }
@@ -61,6 +61,8 @@ const theme = localStorage.getItem('sat_theme') || (matchMedia('(prefers-color-s
 document.documentElement.dataset.theme = theme;
 function toggleTheme() { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; localStorage.setItem('sat_theme', t); }
 function logo(cls = '', full = false) { const f = full ? 'full' : 'mark'; return `<img class="logo-l ${cls}" src="${f}.png" alt="صدى الوتد"><img class="logo-d ${cls}" src="${f}-d.png" alt="صدى الوتد">`; }
+/* مدة الدوام الفعلية: من الحضور حتى الانصراف (أو الآن) مطروحاً منها فترات الانقطاع */
+function attDur(a) { if (!a || !a.in) return 0; const end = a.out ? a.out.at : (a.day === dayKey(Date.now()) ? Date.now() : a.in.at); return Math.max(0, end - a.in.at - (a.gaps || []).reduce((s, g) => s + (g.to - g.from), 0)); }
 function boot() {
   if (!STORE.init()) return msgScreen('النظام غير مهيأ', 'لم تُضبط إعدادات قاعدة البيانات بعد.');
   msgScreen('', '', true);
