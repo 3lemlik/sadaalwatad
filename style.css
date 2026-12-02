@@ -346,3 +346,9 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .btn.pch.in::before{content:"";position:absolute;inset:-2px;border-radius:inherit;z-index:-2;box-shadow:0 0 0 0 rgba(19,192,138,.55);animation:pchp 2.4s ease-out infinite}
 @keyframes pchp{0%{box-shadow:0 0 0 0 rgba(19,192,138,.5)}70%,100%{box-shadow:0 0 0 12px rgba(19,192,138,0)}}
 @media(prefers-reduced-motion:reduce){.btn.pch.in::before{animation:none}}
+
+/* حالة الاتصال */
+.pres{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;color:var(--mute);white-space:nowrap}
+.pres i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.pres.on{color:var(--ok)!important}.pres.on i{box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 22%,transparent)}
+.pres.off{color:var(--faint,#8a94a6)}.pres.off.warn{color:var(--bad)!important}

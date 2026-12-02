@@ -28,6 +28,10 @@ function renderTech() { if (TT) return techTicket(TT);
 function tkCard(t) { const last = t.updates[t.updates.length - 1];
   return `<button class="tk" data-tt="${t.id}"><div class="r1"><span class="tno num">#${t.no}</span><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${t.prio === 'urgent' ? '<span class="bdg urg plain">عاجلة</span>' : ''}<span class="sp"></span><small class="hint">${since(last.at)}</small></div><b>${esc(t.sub.name)}</b><div class="meta"><span>${ic('alert')}${esc(t.type)}</span><span>${ic('pin')}${esc(t.sub.area)}</span></div></button>`; }
 setInterval(() => { const c = $('#tClk'); if (c) c.textContent = hm(Date.now()); }, 15000);
+/* حالة الاتصال: إشارة كل دقيقة والتطبيق ظاهر، و«غير متصل» عند إخفائه أو إغلاقه */
+setInterval(() => { if (ME && ME.role === 'tech' && !document.hidden) STORE.ping(false); }, 60000);
+document.addEventListener('visibilitychange', () => { if (ME && ME.role === 'tech') STORE.ping(document.hidden); });
+window.addEventListener('pagehide', () => { if (ME && ME.role === 'tech') STORE.ping(true); });
 
 /* الموقع */
 function getLoc() { return new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('المتصفح لا يدعم تحديد الموقع'));

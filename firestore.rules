@@ -60,6 +60,10 @@ service cloud.firestore {
       allow read: if staff();
       allow create: if active();
     }
+    match /presence/{uid} {
+      allow read: if staff();
+      allow write: if tech() && request.auth.uid == uid;
+    }
     match /photos/{id} {
       allow read: if active();
       allow create: if active() && request.resource.data.d.size() < 900000;
