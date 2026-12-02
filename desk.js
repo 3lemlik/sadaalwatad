@@ -6,7 +6,7 @@ const isAdmin = () => ME && ME.role === 'admin';
 function presOf(id) { const p = DB.presence[id]; if (!p) return { s: 'off', at: 0, geo: '?' }; const st = p.st || (p.away ? 'bg' : 'on'), fresh = Date.now() - p.at < 3 * 6e4;
   return { s: st === 'on' ? (fresh ? 'on' : 'off') : st === 'bg' ? 'bg' : 'off', at: p.at, geo: p.geo || '?' }; }
 function presTag(id) { const p = presOf(id), a = attToday(id), duty = a && a.in && !a.out;
-  const main = p.s === 'on' ? '<span class="pres on"><i></i>متصل الآن</span>' : p.s === 'bg' ? `<span class="pres bg"><i></i>التطبيق في الخلفية · ${since(p.at)}</span>` : `<span class="pres off ${duty ? 'warn' : ''}"><i></i>غير متصل${p.at ? ' · ' + since(p.at) : ''}${duty ? ' (أثناء الدوام)' : ''}</span>`;
+  const main = p.s === 'on' ? '<span class="pres on"><i></i>متصل الآن</span>' : p.s === 'bg' ? `<span class="pres bg"><i></i>موجود لكن غير نشط · ${since(p.at)}</span>` : `<span class="pres off ${duty ? 'warn' : ''}"><i></i>غير متصل${p.at ? ' · ' + since(p.at) : ''}${duty ? ' (أثناء الدوام)' : ''}</span>`;
   const geo = p.geo === 'off' ? '<span class="pres geo off">الموقع مطفأ</span>' : p.geo === 'on' && p.s !== 'off' ? '<span class="pres geo on">الموقع مفعّل</span>' : '';
   return `<small class="presw">${main}${geo}</small>`; }
 setInterval(() => { if (ME && ME.role !== 'tech' && $('#desk')) onData(); }, 60000);

@@ -31,10 +31,11 @@ setInterval(() => { const c = $('#tClk'); if (c) c.textContent = hm(Date.now());
 /* حالة الاتصال: إشارة كل دقيقة والتطبيق ظاهر، و«غير متصل» عند إخفائه أو إغلاقه */
 /* فحص خدمة الموقع: يُرسل مع إشارة الاتصال حتى يعرف المكتب إذا أطفأها الفني */
 window.GEO = '?';
-function geoCheck() { return new Promise(r => { if (!navigator.geolocation) { GEO = 'off'; return r(); } navigator.geolocation.getCurrentPosition(() => { GEO = 'on'; r(); }, e => { GEO = e.code === 3 ? GEO : 'off'; r(); }, { enableHighAccuracy: false, maximumAge: 180000, timeout: 15000 }); }); }
+function geoCheck() { const was = GEO; return new Promise(r => { if (!navigator.geolocation) { GEO = 'off'; return r(); } navigator.geolocation.getCurrentPosition(() => { GEO = 'on'; GTO = 0; if (LOCBAD) { LOCBAD = 0; if (TP === 'home' && !TT) renderTech(); } r(); }, e => { if (e.code === 3) { if (++GTO >= 2) GEO = 'off'; } else GEO = 'off'; r(); }, { enableHighAccuracy: false, maximumAge: 0, timeout: 12000 }); }).then(() => { if (GEO === 'off' && was !== 'off') locOff(); }); }
+let GTO = 0;
 async function tPing() { if (!ME || ME.role !== 'tech' || document.hidden) return; await geoCheck(); STORE.ping('on'); }
 try { navigator.permissions && navigator.permissions.query({ name: 'geolocation' }).then(p => { p.onchange = () => { if (p.state === 'denied') { GEO = 'off'; STORE.ping(document.hidden ? 'bg' : 'on'); } else tPing(); }; }); } catch (e) { }
-setInterval(tPing, 60000);
+setInterval(tPing, 30000);
 document.addEventListener('visibilitychange', () => { if (!ME || ME.role !== 'tech') return; document.hidden ? STORE.ping('bg') : tPing(); });
 
 /* الموقع */
