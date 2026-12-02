@@ -88,7 +88,7 @@ function ticketView(id) { const t = DB.tickets.find(x => x.id === id); if (!t) r
   const m = modal(`التذكرة <span class="num" style="color:var(--brand)">#${t.no}</span>`, `<div class="td-grid"><div style="display:flex;flex-direction:column;gap:14px;min-width:0">
    <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${t.prio === 'urgent' ? '<span class="bdg urg">عاجلة</span>' : ''}<span class="bdg plain closed">${esc(t.type)}</span><span class="bdg plain closed">${ic(FAULT[t.fault][1].slice(2))} ${FAULT[t.fault][0]}</span></div>
    ${t.desc ? `<p style="font-size:14px;color:var(--ink2);background:var(--card2);padding:12px 14px;border-radius:12px">${esc(t.desc)}</p>` : ''}
-   ${isPost(t) ? `<div class="warnbox post">${ic('clock')}<div><b>أجّلها ${esc(U(t.techId).name)}</b><span class="hint">السبب: ${esc(t.postponed.reason)} · ${dfmt(t.postponed.at)} · يُعاد فتحها تلقائياً ${hm(postUntil(t))}</span></div></div>` : ''}
+   ${isPost(t) ? `<div class="warnbox post">${ic('clock')}<div><b>أجّلها ${esc(U(t.techId).name)}</b><span class="hint">السبب: ${esc(t.postponed.reason)} · ${dfmt(t.postponed.at)} · يُعاد فتحها تلقائياً ${hm(postUntil(t))}</span></div><button class="btn sec sm" data-presume style="margin-inline-start:auto">${ic('back')}استئناف الآن</button></div>` : ''}
    ${t.status === 'res' ? `<div class="warnbox" style="background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)">${ic('ck')}<div><b style="color:var(--ok)">أفاد الفني بحل المشكلة</b><span class="hint">تواصل مع المشترك للتأكد، ثم أغلق التذكرة أو أعدها للفني.</span></div></div>` : ''}
    <div class="sect sect-r"><span>سجل التذكرة</span>${t.updates.some(u => u.loc) ? `<button class="btn soft sm" data-tmap>${ic('map')}خريطة التذكرة</button>` : ''}</div><div class="tl">${t.updates.map(u => `<div class="tli ${u.kind}"><div class="h"><b>${esc(U(u.by).name)}</b><small>${dfmt(u.at)}</small>${u.kind === 'arr' ? '<span class="bdg prog plain">زيارة</span>' : ''}${u.kind === 'res' ? '<span class="bdg res plain">حل</span>' : ''}</div><p>${esc(u.text)}</p>${u.photo || u.loc ? `<div class="att">${u.photo ? phImg(u.photo) : ''}${u.loc ? `<a class="loc" href="${mapUrl(u.loc)}" target="_blank" rel="noopener">${ic('pin')}موقع الفني ±<span class="num">${Math.round(u.loc.acc || 0)}</span>م</a>` : ''}</div>` : ''}</div>`).join('')}</div>
    <div class="fld"><label>إضافة ملاحظة من المكتب</label><div style="display:flex;gap:8px"><input class="inp" id="tvN" placeholder="ملاحظة داخلية…"><button class="btn sec" data-note>إضافة</button></div></div></div>
@@ -99,6 +99,7 @@ function ticketView(id) { const t = DB.tickets.find(x => x.id === id); if (!t) r
   `${t.status === 'res' ? `<button class="btn okb" data-close-t>${ic('ck')}تأكيد الحل وإغلاق التذكرة</button><button class="btn sec" data-reopen>إعادة إلى الفني</button>` : t.status !== 'closed' ? `<button class="btn sec" data-force>إغلاق مباشر</button>` : (isAdmin() ? `<button class="btn sec" data-reopen>إعادة فتح</button>` : '')}<span style="flex:1"></span>${isAdmin() ? `<button class="btn dan" data-del>${ic('trash')}حذف</button>` : ''}`, true);
   m.addEventListener('click', async e => { const q = s => e.target.closest(s);
     if (q('[data-tmap]')) return ticketMap(t);
+    if (q('[data-presume]')) { if (!(await resumePost(t))) return; m.remove(); return ticketView(t.id); }
     if (q('[data-zoom]')) { const lb = document.createElement('div'); lb.className = 'lb'; lb.innerHTML = `<img src="${q('[data-zoom]').src}">`; lb.onclick = () => lb.remove(); document.body.appendChild(lb); }
     if (q('[data-tk2]')) { m.remove(); ticketView(q('[data-tk2]').dataset.tk2); }
     if (q('[data-note]')) { const v = $('#tvN').value.trim(); if (!v) return; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: v }); save(); m.remove(); ticketView(t.id); }
@@ -323,6 +324,10 @@ function postTicket(id) { const t = DB.tickets.find(x => x.id === id); if (!t ||
     <div class="pst-box"><small>سبب التأجيل</small><b>${esc(t.postponed.reason)}</b></div>
     <div class="pst-g"><div><small>الفني</small><b>${esc(U(t.techId).name)}</b></div><div><small>وقت التأجيل</small><b>${hm(t.postponed.at)}</b></div><div><small>يُعاد فتحها</small><b>${hm(postUntil(t))}</b></div></div>
     <div class="pst-bar"><i style="width:${Math.min(100, (1 - left / POSTH) * 100)}%"></i></div><small class="hint">يتبقى ${durTxt(left)} على إعادة الفتح التلقائي</small>
-    <div class="dlg-a"><button class="btn grad" data-pgo>فتح التذكرة</button><button class="btn sec" data-dno>إغلاق</button></div></div>`;
-  d.addEventListener('click', e => { if (e.target.closest('[data-pgo]')) { d.remove(); return ticketView(t.id); } if (e.target === d || e.target.closest('[data-dno]')) d.remove(); });
+    <div class="dlg-a"><button class="btn grad" data-pgo>فتح التذكرة</button><button class="btn sec" data-pres>${ic('back')}استئناف الآن</button></div><button class="btn ghost blk" data-dno style="margin-top:6px">إغلاق</button></div>`;
+  d.addEventListener('click', async e => { if (e.target.closest('[data-pgo]')) { d.remove(); return ticketView(t.id); } if (e.target.closest('[data-pres]')) { d.remove(); if (await resumePost(t)) renderDesk(); return; } if (e.target === d || e.target.closest('[data-dno]')) d.remove(); });
   document.body.appendChild(d); }
+
+/* استئناف تذكرة مؤجلة من المكتب قبل انتهاء الساعة */
+async function resumePost(t) { if (!(await ask({ title: `استئناف التذكرة #${t.no}`, text: `سيُلغى التأجيل وتعود التذكرة نشطة لدى ${esc(U(t.techId).name)}.`, tone: 'brand', icon: 'back', ok: 'استئناف الآن' }))) return false;
+  delete t.postponed; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: `ألغى ${ME.name} التأجيل واستُؤنفت التذكرة` }); logA(`استئناف التذكرة #${t.no}`); save(); toast('استُؤنفت التذكرة', 'ok'); return true; }
