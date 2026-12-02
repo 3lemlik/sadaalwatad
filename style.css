@@ -198,7 +198,7 @@ select.inp::-ms-expand{display:none}
 /* alerts */
 .alrt{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
 .alrt:last-child{border-bottom:0}
-.alrt .ic{width:36px;height:36px;padding:8px;border-radius:10px;background:var(--bad-soft);color:var(--bad)}
+.alrt>.ic{width:36px;height:36px;padding:8px;border-radius:10px;background:var(--bad-soft);color:var(--bad)}
 .alrt .jx{flex:1;min-width:0}.alrt b{font-size:13.5px;display:block}.alrt small{color:var(--mute);font-size:12px}
 .alrt .acts{display:flex;gap:6px}
 /* toast */
@@ -402,3 +402,12 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 .pres.geo.off{background:var(--bad-soft);color:var(--bad)!important}
 html[data-theme=dark] .tl-street{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.7)}
 .leaflet-control-layers{font-family:inherit;direction:rtl;text-align:right}
+
+/* محاذاة الجداول: كل الخلايا تبدأ من نفس خط العنوان */
+.tbl th,.tbl td{text-align:right}
+.tbl td.num,.tbl td .num{text-align:right}
+.tbl td.num{direction:rtl}
+.alrt .acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.att-sum{display:flex;gap:10px;flex-wrap:wrap;padding:0 18px 14px}
+.att-sum span{display:flex;align-items:baseline;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 14px;font-size:13px;color:var(--mute)}
+.att-sum b{font-size:18px;color:var(--ink)}
