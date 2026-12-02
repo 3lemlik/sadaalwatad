@@ -574,3 +574,12 @@ input.inp.num,input.inp[type=number],input.inp[type=date],input.inp[type=month],
 .tv-fade{animation:tvF .3s ease both}
 .tnav button{transition:color .2s,background .25s}.tnav button svg{transition:transform .25s cubic-bezier(.3,1.6,.5,1)}.tnav button.on svg{transform:translateY(-2px) scale(1.12)}
 @media(prefers-reduced-motion:reduce){.tv-next,.tv-prev,.tv-open,.tv-back,.tv-fade{animation:none}}
+
+/* الشريط السفلي: مؤشر منزلق وضغطة ناعمة */
+.tnav{position:fixed}.tnav .tn-ind{position:absolute;top:6px;bottom:6px;left:0;border-radius:16px;background:var(--brand-soft);transition:transform .38s cubic-bezier(.3,1.25,.4,1),width .3s;z-index:0;pointer-events:none}
+.tnav button{position:relative;z-index:1}.tnav button.on{background:transparent}
+.tnav button:active{transform:scale(.9)}.tnav button{transition:color .25s,transform .15s}
+.tnav.pop button.on svg{animation:tnPop .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes tnPop{0%{transform:scale(.8)}60%{transform:translateY(-3px) scale(1.2)}100%{transform:translateY(-2px) scale(1.12)}}
+.tnav.pop button.on span{animation:tvF .3s ease both}
+@media(prefers-reduced-motion:reduce){.tnav .tn-ind{transition:none}.tnav button.on svg,.tnav button.on span{animation:none}}

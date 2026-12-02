@@ -23,8 +23,15 @@ function renderTech() { if (TT) return techTicket(TT);
   $('#root').innerHTML = `<div id="tapp"><header class="th"><div class="thr"><div class="wm"><img src="mark.png" alt="">صدى الوتد</div><span class="th-acts"><button class="ib rules-b" data-t="rules" title="تعليمات العمل">${ic('book')}${rulesNew() ? '<i class="dot"></i>' : ''}</button><button class="ib" data-t="theme">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button></span></div>
    <h2>${TP === 'home' ? (h < 12 ? 'صباح الخير' : 'مساء الخير') + '، ' + esc(ME.name.split(' ')[0]) : msg}</h2><p>${TP === 'home' ? msg : `${DAYS[new Date().getDay()]}، ${new Date().getDate()} ${MON[new Date().getMonth()]}`}</p></header>
    <div class="tsheet">${body}</div>
-   <nav class="tnav">${[['home', 'home', 'الرئيسية'], ['list', 'tk', 'تذاكري'], ['stats', 'rep', 'إنجازي'], ['me', 'user', 'حسابي']].map(([k, i, n]) => `<button data-tp="${k}" class="${TP === k ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('')}</nav></div>`;
-  if (on) startWatch(); }
+   <nav class="tnav"><i class="tn-ind"></i>${[['home', 'home', 'الرئيسية'], ['list', 'tk', 'تذاكري'], ['stats', 'rep', 'إنجازي'], ['me', 'user', 'حسابي']].map(([k, i, n]) => `<button data-tp="${k}" class="${TP === k ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('')}</nav></div>`;
+  placeInd(); if (on) startWatch(); }
+/* مؤشر الشريط السفلي: ينزلق من الزر السابق إلى الزر الجديد */
+let INDFROM = null, TPOP = 0;
+function placeInd(anim) { const nav = $('.tnav'), ind = nav && nav.querySelector('.tn-ind'), btn = nav && nav.querySelector('button.on'); if (!ind || !btn) return;
+  const to = btn.offsetLeft, w = btn.offsetWidth; if (TPOP) { nav.classList.add('pop'); TPOP = 0; } ind.style.width = w + 'px';
+  if (INDFROM !== null && INDFROM !== to) { ind.style.transition = 'none'; ind.style.transform = `translateX(${INDFROM}px)`; void ind.offsetWidth; ind.style.transition = ''; requestAnimationFrame(() => { ind.style.transform = `translateX(${to}px)`; }); }
+  else ind.style.transform = `translateX(${to}px)`; INDFROM = to; }
+window.addEventListener('resize', () => { INDFROM = null; placeInd(); });
 function tkCard(t) { const last = t.updates[t.updates.length - 1];
   return `<button class="tk" data-tt="${t.id}"><div class="r1"><span class="tno num">#${t.no}</span><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${t.prio === 'urgent' ? '<span class="bdg urg plain">عاجلة</span>' : ''}<span class="sp"></span><small class="hint">${since(last.at)}</small></div><b>${esc(t.sub.name)}</b><div class="meta"><span>${ic('alert')}${esc(t.type)}</span><span>${ic('pin')}${esc(t.sub.area)}</span></div></button>`; }
 setInterval(() => { const c = $('#tClk'); if (c) c.textContent = hm(Date.now()); }, 15000);
@@ -80,7 +87,7 @@ function shrink(file) { return new Promise((res, rej) => { const u = URL.createO
 
 document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') return; const q = s => e.target.closest(s); let b;
   if ((b = q('[data-zoom]'))) { const lb = document.createElement('div'); lb.className = 'lb'; lb.innerHTML = `<img src="${b.src}">`; lb.onclick = () => lb.remove(); document.body.appendChild(lb); return; }
-  if ((b = q('[data-tp]'))) { const ord = ['home', 'list', 'stats', 'me'], from = ord.indexOf(TP), to = ord.indexOf(b.dataset.tp); if (from === to && !TT) return; TANIM = TT ? 'back' : to > from ? 'next' : 'prev'; TP = b.dataset.tp; TT = null; renderTech(); window.scrollTo(0, 0); return; }
+  if ((b = q('[data-tp]'))) { const ord = ['home', 'list', 'stats', 'me'], from = ord.indexOf(TP), to = ord.indexOf(b.dataset.tp); if (from === to && !TT) return; TANIM = TT ? 'back' : to > from ? 'next' : 'prev'; TPOP = 1; TP = b.dataset.tp; TT = null; renderTech(); window.scrollTo(0, 0); return; }
   if ((b = q('[data-tkf]'))) { TKF = b.dataset.tkf; renderTech(); return; }
   if ((b = q('[data-tt]'))) { TANIM = 'open'; UPD = { photo: null, loc: null }; draft = ''; techTicket(b.dataset.tt); window.scrollTo(0, 0); return; }
   if (e.target.closest('.dlg')) return;
