@@ -215,8 +215,8 @@ select.inp::-ms-expand{display:none}
 .th p{opacity:.88;font-size:14px;position:relative;z-index:1}
 .tsheet{margin:-42px 14px 0;position:relative;z-index:2;display:flex;flex-direction:column;gap:12px}
 .att-card{padding:16px}
-.att-card .row{display:flex;align-items:center;gap:12px}
-.att-card .clk{font-size:30px;font-weight:700}
+.att-card .row{display:flex;align-items:center;gap:22px}.att-card .row>div:first-child{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.att-card .clk{font-size:30px;font-weight:700;line-height:1.1;direction:rtl;text-align:right;unicode-bidi:isolate;white-space:nowrap}
 .att-card .st{font-size:13px;color:var(--mute)}
 .att-steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
 .att-steps div{padding:10px;border-radius:11px;background:var(--card2);text-align:center;font-size:12px;color:var(--mute)}
