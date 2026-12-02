@@ -583,3 +583,13 @@ input.inp.num,input.inp[type=number],input.inp[type=date],input.inp[type=month],
 @keyframes tnPop{0%{transform:scale(.8)}60%{transform:translateY(-3px) scale(1.2)}100%{transform:translateY(-2px) scale(1.12)}}
 .tnav.pop button.on span{animation:tvF .3s ease both}
 @media(prefers-reduced-motion:reduce){.tnav .tn-ind{transition:none}.tnav button.on svg,.tnav button.on span{animation:none}}
+
+/* ترتيب الفنيين بهوية التطبيق */
+.rkb{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:8px;font:700 12.5px Rubik,sans-serif;color:var(--mute);background:var(--card2);border:1px solid var(--line)}
+.rkb.r1{background:#023286;color:#fff;border-color:#023286}.rkb.r2{background:#0253AC;color:#fff;border-color:#0253AC}.rkb.r3{background:#018DE5;color:#fff;border-color:#018DE5}
+.tbl.rank .rk{font-size:inherit}.rk-n{font-size:inherit}
+.hl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:18px;border-radius:16px;overflow:hidden;background:var(--grad);color:#fff}
+.hl-i{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:14px 18px;text-align:right;color:#fff;border-left:1px solid rgba(255,255,255,.16);transition:background .2s}
+.hl-i:last-child{border-left:0}.hl-i:hover{background:rgba(255,255,255,.08)}
+.hl-i small{font-size:12px;opacity:.75}.hl-i b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.hl-i span{font-size:12.5px;opacity:.9}
+@media(max-width:700px){.hl{grid-template-columns:1fr}.hl-i{border-left:0;border-bottom:1px solid rgba(255,255,255,.16);flex-direction:row;align-items:center;gap:10px;padding:11px 16px}.hl-i:last-child{border-bottom:0}.hl-i small{min-width:96px}.hl-i b{flex:1}}
