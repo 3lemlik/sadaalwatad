@@ -20,7 +20,7 @@ function renderTech() { if (TT) return techTicket(TT);
     <div class="card"><button class="lrow" data-t="theme">${ic('moon')}<span>الوضع الداكن</span><span class="sp"></span><span class="tgl ${document.documentElement.dataset.theme === 'dark' ? 'on' : ''}"></span></button><button class="lrow" data-t="pass">${ic('lock')}<span>تغيير كلمة المرور</span></button><button class="lrow" data-t="logout" style="color:var(--bad)">${ic('out')}<span>تسجيل الخروج</span></button></div>
     <p class="hint" style="text-align:center">صدى الوتد لحلول التقنية والطاقة</p>`;
   const msg = TP === 'home' ? (act.length ? `لديك ${act.length} ${act.length > 2 && act.length < 11 ? 'تذاكر' : 'تذكرة'} بانتظارك` : 'لا توجد تذاكر بانتظارك') : { list: 'تذاكري', stats: 'إنجازي هذا الشهر', me: 'حسابي' }[TP];
-  $('#root').innerHTML = `<div id="tapp"><header class="th"><div class="thr"><div class="wm"><img src="mark.png" alt="">صدى الوتد</div><button class="ib" data-t="theme">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button></div>
+  $('#root').innerHTML = `<div id="tapp"><header class="th"><div class="thr"><div class="wm"><img src="mark.png" alt="">صدى الوتد</div><span class="th-acts"><button class="ib rules-b" data-t="rules" title="تعليمات العمل">${ic('book')}${rulesNew() ? '<i class="dot"></i>' : ''}</button><button class="ib" data-t="theme">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button></span></div>
    <h2>${TP === 'home' ? (h < 12 ? 'صباح الخير' : 'مساء الخير') + '، ' + esc(ME.name.split(' ')[0]) : msg}</h2><p>${TP === 'home' ? msg : `${DAYS[new Date().getDay()]}، ${new Date().getDate()} ${MON[new Date().getMonth()]}`}</p></header>
    <div class="tsheet">${body}</div>
    <nav class="tnav">${[['home', 'home', 'الرئيسية'], ['list', 'tk', 'تذاكري'], ['stats', 'rep', 'إنجازي'], ['me', 'user', 'حسابي']].map(([k, i, n]) => `<button data-tp="${k}" class="${TP === k ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('')}</nav></div>`;
@@ -89,6 +89,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') r
   if (a === 'theme') { toggleTheme(); return TT ? techTicket(TT) : renderTech(); }
   if (a === 'logout') return logout();
   if (a === 'pass') return passSheet();
+  if (a === 'rules') return rulesView();
   if (a === 'claim') { if (!t || t.techId) return toast('استلمها فني آخر', 'bad'); if (!(await ask({ title: `استلام التذكرة #${t.no}`, text: `${esc(t.sub.name)} · ${esc(t.sub.area)}<br>ستصبح التذكرة باسمك وتختفي من بقية الفنيين.`, tone: 'brand', icon: 'tk', ok: 'استلام التذكرة' }))) return; t.techId = ME.id; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: `استلم ${ME.name} التذكرة` }); await save(); toast('أصبحت التذكرة باسمك', 'ok'); return techTicket(TT); }
   if (a === 'punch') return punch();
   if (a === 'back') { TT = null; return renderTech(); }
@@ -102,3 +103,10 @@ document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') r
     if (a === 'solve' && !(await ask({ title: 'تأكيد حل المشكلة', text: 'سيتواصل المكتب مع المشترك للتأكد قبل إغلاق التذكرة.', tone: 'ok', icon: 'ck', ok: 'نعم، تم الحل' }))) return;
     t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: a === 'solve' ? 'res' : 'note', text: txt || 'تم حل المشكلة', photo: UPD.photo, loc: UPD.loc }); if (rx) t.rx = rx; t.status = a === 'solve' ? 'res' : (t.status === 'open' ? 'prog' : t.status);
     save(); UPD = { photo: null, loc: null }; draft = ''; toast(a === 'solve' ? 'أُرسل للمكتب لتأكيد الإغلاق' : 'أُرسل التحديث', 'ok'); techTicket(TT); } });
+
+/* تعليمات وقوانين العمل: يكتبها المدير ويقرأها الفني */
+const rulesNew = () => { const r = DB.settings.rules; return !!(r && r.text && r.at && +(localStorage.getItem('sat_rules_' + (ME && ME.id)) || 0) < r.at); };
+function rulesView() { const r = DB.settings.rules || {}, items = String(r.text || '').split('\n').map(x => x.trim()).filter(Boolean);
+  try { localStorage.setItem('sat_rules_' + ME.id, String(r.at || Date.now())); } catch (e) { }
+  const m = modal('تعليمات وقوانين العمل', items.length ? `<div class="rules">${r.at ? `<p class="hint">آخر تحديث: ${dfmt(r.at)}</p>` : ''}<ol>${items.map(x => /^#/.test(x) ? `</ol><h4>${esc(x.replace(/^#+\s*/, ''))}</h4><ol>` : `<li>${esc(x.replace(/^[-•*\d.)\s]+/, ''))}</li>`).join('')}</ol></div>` : `<div class="empty">لم تُضف الإدارة تعليمات بعد.</div>`, `<button class="btn grad" data-close>${ic('ck')}قرأت التعليمات</button>`);
+  m.addEventListener('click', e => { if (e.target.closest('[data-close]') && TP === 'home' && !TT) renderTech(); }); }

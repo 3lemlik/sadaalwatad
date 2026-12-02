@@ -444,3 +444,9 @@ html[data-theme=dark] .tl-street{filter:invert(1) hue-rotate(180deg) brightness(
 .sc-parts>div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.sc-parts small{display:block;font-size:12px;color:var(--mute)}.sc-parts b{font-size:18px}.sc-parts i{font-style:normal;font-size:12px;color:var(--mute)}
 .tc-took{display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12px;font-weight:700;color:var(--ok)}.tc-took svg{width:14px;height:14px}
 @media(max-width:760px){.podium{grid-template-columns:1fr}.pod{flex-direction:row;flex-wrap:wrap;text-align:right;padding:14px}.pod-m{position:static}.pod-s{order:5}}
+.th-acts{display:flex;gap:8px}
+.rules-b{position:relative}.rules-b .dot{position:absolute;top:6px;left:6px;width:9px;height:9px;border-radius:50%;background:#F0596A;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.rules{display:flex;flex-direction:column;gap:6px}
+.rules h4{font-size:15px;color:var(--brand);margin:10px 0 2px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.rules ol{margin:0;padding-right:22px;display:flex;flex-direction:column;gap:9px}.rules ol:empty{display:none}
+.rules li{font-size:14.5px;line-height:1.75}.rules li::marker{color:var(--brand);font-weight:800;font-family:Rubik,sans-serif}
