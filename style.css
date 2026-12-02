@@ -333,3 +333,16 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 /* النافذة: المحتوى يتمرر والأزرار ثابتة دائماً بالأسفل */
 @media(min-width:561px){.mdl{align-items:center;padding:3vh 16px}.mbox{display:flex;flex-direction:column;max-height:94vh;max-height:94dvh}.mh{flex:none}.mb{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}.mf{flex:none}}
 @media(max-width:560px){.mbox{display:flex;flex-direction:column;overflow:hidden}.mb{flex:1 1 auto;min-height:0;overflow-y:auto}.mf{flex:none;padding-bottom:calc(14px + env(safe-area-inset-bottom))}}
+
+/* أزرار الحضور والانصراف */
+.btn.pch{position:relative;color:#fff;border:0;font-weight:800;letter-spacing:0;overflow:hidden;isolation:isolate;transition:transform .15s,box-shadow .2s,filter .2s}
+.btn.pch svg{width:20px;height:20px}
+.btn.pch::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(255,255,255,.18),transparent 55%);pointer-events:none}
+.btn.pch.in{background:linear-gradient(135deg,#0FA36B,#13C08A);box-shadow:0 10px 22px -10px rgba(16,170,110,.75),inset 0 0 0 1px rgba(255,255,255,.12)}
+.btn.pch.out{background:linear-gradient(135deg,#D9374B,#F0596A);box-shadow:0 10px 22px -10px rgba(220,55,75,.7),inset 0 0 0 1px rgba(255,255,255,.12)}
+.btn.pch.re{background:linear-gradient(135deg,#023286,#018DE5);box-shadow:0 10px 22px -10px rgba(2,83,172,.75),inset 0 0 0 1px rgba(255,255,255,.12)}
+.btn.pch:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.btn.pch:active{transform:scale(.97)}
+.btn.pch.in::before{content:"";position:absolute;inset:-2px;border-radius:inherit;z-index:-2;box-shadow:0 0 0 0 rgba(19,192,138,.55);animation:pchp 2.4s ease-out infinite}
+@keyframes pchp{0%{box-shadow:0 0 0 0 rgba(19,192,138,.5)}70%,100%{box-shadow:0 0 0 12px rgba(19,192,138,0)}}
+@media(prefers-reduced-motion:reduce){.btn.pch.in::before{animation:none}}

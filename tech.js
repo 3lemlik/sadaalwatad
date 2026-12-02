@@ -5,7 +5,7 @@ function renderTech() { if (TT) return techTicket(TT);
   const on = a && a.in && !a.out, h = new Date().getHours();
   let body = '';
   if (TP === 'home') body = `<div class="card att-card"><div class="row"><div style="flex:1"><div class="st">${on ? 'في الدوام منذ ' + hm(a.in.at) : a && a.out ? 'انتهى دوامك اليوم' : 'لم تسجّل حضورك بعد'}</div><div class="clk num" id="tClk">${hm(Date.now())}</div></div>
-     ${a && a.out ? `<button class="btn sec" data-t="punch">${ic('fp')}استئناف الدوام</button>` : `<button class="btn ${on ? 'sec' : 'grad'} lg" data-t="punch">${ic('fp')}${on ? 'تسجيل الانصراف' : 'تسجيل الحضور'}</button>`}</div>
+     ${a && a.out ? `<button class="btn lg pch re" data-t="punch">${ic('fp')}استئناف الدوام</button>` : `<button class="btn lg pch ${on ? 'out' : 'in'}" data-t="punch">${ic('fp')}${on ? 'تسجيل الانصراف' : 'تسجيل الحضور'}</button>`}</div>
      ${LOCBAD && on ? `<div class="warnbox" style="margin-top:12px;background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)">${ic('alert')}<div><b style="color:var(--bad)">خدمة الموقع متوقفة</b><span class="hint">لن يُحتسب دوامك حتى تعيد تفعيلها، وقد أُبلغت الإدارة.</span></div></div>` : ''}
      <div class="att-steps"><div><b>${t12((ME.shift || {}).start || '09:00')}</b>بداية الدوام</div><div><b>${t12((ME.shift || {}).end || '17:00')}</b>نهاية الدوام</div><div><b class="num">${a && a.in ? durTxt(attDur(a)) : '—'}</b>مدة اليوم</div></div></div>
     <div class="stat3"><div><b class="num">${act.length}</b><small>تذاكر نشطة</small></div><div><b class="num">${s.net}</b><small>صافي الشهر</small></div><div><b class="num">${s.visits}</b><small>زيارات الشهر</small></div></div>
