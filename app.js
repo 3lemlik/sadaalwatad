@@ -81,7 +81,7 @@ setInterval(() => { if (window.__dirty) onData(); }, 3000);
 function renderPageOrDesk() { renderDesk(); }
 
 /* ===== تسجيل الدخول ===== */
-function renderLogin(err) { const y = new Date().getFullYear(); $('#root').innerHTML = `<div id="login">
+function renderLogin(err) { clearOverlays(); const y = new Date().getFullYear(); $('#root').innerHTML = `<div id="login">
   <aside class="lg-side"><div class="lg-brand"><img src="mark-d.png" alt=""><div><b>صدى الوتد</b><small>لحلول التقنية والطاقة</small></div></div>
    <div class="lg-copy"><span class="lg-pill">${ic('tk')}نظام إدارة الصيانة والفنيين</span><h2>كل تذكرة موثّقة،<br>وكل فني في مكانه الصحيح.</h2><p>متابعة الأعطال من لحظة البلاغ حتى التأكد من حلّها، مع حضور مرتبط بموقع المكتب وتقارير شهرية جاهزة.</p></div>
    <div class="lg-mock" aria-hidden="true">
@@ -104,9 +104,11 @@ function renderLogin(err) { const y = new Date().getFullYear(); $('#root').inner
   $('[data-eye]').onclick = () => { const i = $('#lgP'); i.type = i.type === 'password' ? 'text' : 'password'; };
   $('[data-ltheme]').onclick = () => { toggleTheme(); renderLogin(); };
 }
-function logout() { stopWatch(); STORE.ping('out'); setTimeout(() => AUTH.signOut(), 300); }
+/* إزالة أي طبقة معلّقة فوق الصفحة (القائمة الجانبية، النوافذ، التأكيدات) */
+function clearOverlays() { document.querySelectorAll('.scrim,.mdl,.dlg,.lb,.drw-wrap').forEach(x => x.remove()); document.body.style.overflow = ''; }
+function logout() { clearOverlays(); stopWatch(); STORE.ping('out'); setTimeout(() => AUTH.signOut(), 300); }
 /* الإعداد الأول: إنشاء حساب المدير */
-function renderSetup() { $('#root').innerHTML = `<div id="login" class="setup"><main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
+function renderSetup() { clearOverlays(); $('#root').innerHTML = `<div id="login" class="setup"><main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
   <div class="lg-box"><div class="lgo">${logo('', true)}</div><h1>إعداد النظام</h1><p>أنشئ حساب المدير العام. هذه الخطوة تظهر مرة واحدة فقط.</p>
   <form class="lg-form" id="stF"><div class="fld"><label>الاسم الكامل</label><div class="inp-ic">${ic('user')}<input class="inp" id="stN" placeholder="اسم المدير"></div></div>
   <div class="fld"><label>اسم المستخدم (بالأحرف الإنكليزية)</label><div class="inp-ic">${ic('user')}<input class="inp" id="stU" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="admin"></div></div>
