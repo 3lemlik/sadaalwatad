@@ -40,7 +40,7 @@ function startWatch() { if (WATCH !== null || !navigator.geolocation) return; WA
 function stopWatch() { if (WATCH !== null && navigator.geolocation) navigator.geolocation.clearWatch(WATCH); WATCH = null; }
 function locOff() { if (LOCBAD) return; LOCBAD = Date.now(); const a = attToday(ME.id); if (!a || !a.in || a.out) return; if (!DB.alerts.some(x => x.tid === ME.id && x.status === 'pending' && dayKey(x.at) === dayKey(Date.now()))) { DB.alerts.push({ id: uid(), tid: ME.id, at: Date.now(), type: 'locoff', status: 'pending', note: 'أوقف خدمة الموقع أثناء الدوام' }); save(); } if (TP === 'home' && !TT) renderTech(); }
 async function punch() { const a = attToday(ME.id), out = a && a.in && !a.out, resume = a && a.in && a.out;
-  if (out && !confirm('تأكيد تسجيل الانصراف وإنهاء دوام اليوم؟')) return; toast('جارٍ التحقق من موقعك…');
+  if (out && !(await ask({ title: 'تسجيل الانصراف', text: 'سينتهي دوامك لهذا اليوم. يمكنك استئنافه لاحقاً إذا سجلت بالخطأ.', tone: 'bad', icon: 'fp', ok: 'تسجيل الانصراف', cancel: 'البقاء في الدوام' }))) return; toast('جارٍ التحقق من موقعك…');
   let loc; try { loc = await getLoc(); } catch (e) { return toast(e.message, 'bad'); }
   const d = distM(loc, DB.settings.office); if (d > DB.settings.office.radius + Math.min(loc.acc || 0, 60)) return toast(`لا يمكن التسجيل خارج المكتب، أنت على بعد ${fmtN(d)} م`, 'bad');
   if (resume) { (a.gaps = a.gaps || []).push({ from: a.out.at, to: Date.now() }); a.out = null; LOCBAD = 0; toast('تم استئناف الدوام', 'ok'); }
@@ -52,7 +52,7 @@ let UPD = { photo: null, loc: null };
 function techTicket(id) { const t = DB.tickets.find(x => x.id === id); if (!t) { TT = null; return renderTech(); } TT = id; const arrived = t.updates.some(u => u.kind === 'arr' && u.by === ME.id && dayKey(u.at) === dayKey(Date.now()));
   $('#root').innerHTML = `<div id="tapp"><div class="tdh"><button class="ib" data-t="back">${ic('back')}</button><h3>التذكرة <span class="num" style="color:var(--brand)">#${t.no}</span></h3><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span></div>
    <div class="tpage" style="display:flex;flex-direction:column;gap:12px">
-   <div class="card card-b"><b style="font-size:18px">${esc(t.sub.name)}</b><div class="hint">${esc(t.sub.area)}</div><div style="display:flex;gap:8px;margin-top:12px"><a class="btn soft" href="tel:${esc(t.sub.phone)}" style="flex:1">${ic('call')}اتصال</a><a class="btn sec" href="https://maps.google.com/?q=${encodeURIComponent(t.sub.area)}" target="_blank" rel="noopener" style="flex:1">${ic('map')}الخريطة</a></div>
+   <div class="card card-b"><b style="font-size:18px">${esc(t.sub.name)}</b><div class="hint">${esc(t.sub.area)}</div><div style="display:flex;gap:8px;margin-top:12px"><a class="btn soft" href="tel:${esc(t.sub.phone)}" style="flex:1">${ic('call')}اتصال</a><button class="btn sec" data-tmapt style="flex:1">${ic('map')}الخريطة</button></div>
     <dl class="kv" style="margin-top:14px"><dt>العطل</dt><dd>${esc(t.type)}${t.prio === 'urgent' ? ' <span class="bdg urg plain">عاجلة</span>' : ''}</dd><dt>الموضع</dt><dd>${FAULT[t.fault][0]}</dd><dt>اليوزر</dt><dd dir="ltr" style="text-align:right">${esc(t.sub.user || '—')}</dd><dt>السيريال</dt><dd dir="ltr" style="text-align:right">${esc(t.sub.serial || '—')}</dd></dl>${t.desc ? `<p style="margin-top:12px;font-size:14px;color:var(--ink2);background:var(--card2);padding:10px 12px;border-radius:10px">${esc(t.desc)}</p>` : ''}</div>
    ${t.status === 'res' ? `<div class="warnbox" style="background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)">${ic('ck')}<div><b style="color:var(--ok)">بانتظار تأكيد المكتب</b><span class="hint">سيتواصل المكتب مع المشترك ويغلق التذكرة.</span></div></div>` : ''}
    ${!t.techId ? `<div class="warnbox">${ic('tk')}<div><b>التذكرة غير مسندة</b><span class="hint">استلمها حتى تُسجَّل باسمك وتظهر ضمن تذاكرك.</span></div></div><button class="btn grad lg blk" data-t="claim">${ic('ck')}استلام التذكرة</button>` : t.status !== 'closed' && t.status !== 'res' ? `${!arrived ? `<button class="btn grad lg blk" data-t="arrive">${ic('pin')}وصلت إلى موقع المشترك</button>` : ''}
@@ -65,7 +65,10 @@ function techTicket(id) { const t = DB.tickets.find(x => x.id === id); if (!t) {
    ${t.rx ? sigCard(t.rx) : ''}
    <div class="card card-b"><b style="display:block;margin-bottom:12px">سجل التذكرة</b><div class="tl">${t.updates.slice().reverse().map(u => `<div class="tli ${u.kind}"><div class="h"><b>${esc(U(u.by).name)}</b><small>${dfmt(u.at)}</small></div><p>${esc(u.text)}</p>${u.photo || u.loc ? `<div class="att">${u.photo ? phImg(u.photo) : ''}${u.loc ? `<span class="loc">${ic('pin')}موقع مرفق</span>` : ''}</div>` : ''}</div>`).join('')}</div></div></div>
    <input type="file" id="phF" accept="image/*" capture="environment" class="hide"></div>`;
-  $('#phF').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { UPD.photo = await shrink(f); techTicket(id); restoreText(); } catch (x) { toast('تعذّرت قراءة الصورة', 'bad'); } }; }
+  $('#phF').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; if ($('#uT')) draft = $('#uT').value;
+    if (f.lastModified && Date.now() - f.lastModified > 5 * 6e4) return ask({ title: 'الصورة قديمة', text: 'يجب التقاط الصورة الآن بالكاميرا من موقع العمل، ولا تُقبل صور محفوظة مسبقاً في الهاتف.', tone: 'bad', icon: 'cam', ok: 'حسناً', cancel: 'إغلاق' });
+    toast('جارٍ تحديد موقعك وختم الصورة…'); let loc; try { loc = await getLoc(); } catch (x) { return toast(x.message + '. لا تُقبل الصورة دون موقع', 'bad'); }
+    try { UPD.photo = await stampPhoto(f, loc, { no: t.no, tech: ME.name, place: `${t.sub.name} — ${t.sub.area}` }); UPD.loc = loc; toast('أُرفقت الصورة مع الموقع', 'ok'); techTicket(id); restoreText(); } catch (x) { toast('تعذّرت قراءة الصورة', 'bad'); } }; }
 let draft = ''; const restoreText = () => { const el = $('#uT'); if (el) el.value = draft; };
 function shrink(file) { return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { const s = Math.min(1, 900 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', .62)); }; im.onerror = rej; im.src = u; }); }
 
@@ -74,12 +77,14 @@ document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') r
   if ((b = q('[data-tp]'))) { TP = b.dataset.tp; TT = null; renderTech(); window.scrollTo(0, 0); return; }
   if ((b = q('[data-tkf]'))) { TKF = b.dataset.tkf; renderTech(); return; }
   if ((b = q('[data-tt]'))) { UPD = { photo: null, loc: null }; draft = ''; techTicket(b.dataset.tt); window.scrollTo(0, 0); return; }
+  if (e.target.closest('.dlg')) return;
+  if ((b = q('[data-tmapt]'))) { const t = DB.tickets.find(x => x.id === TT); if (t && t.updates.some(u => u.loc)) return ticketMap(t); window.open('https://www.google.com/maps/search/' + encodeURIComponent(t ? t.sub.area : ''), '_blank'); return; }
   if (!(b = q('[data-t]'))) return; const a = b.dataset.t, t = DB.tickets.find(x => x.id === TT);
   if ($('#uT')) draft = $('#uT').value;
   if (a === 'theme') { toggleTheme(); return TT ? techTicket(TT) : renderTech(); }
   if (a === 'logout') return logout();
   if (a === 'pass') return passSheet();
-  if (a === 'claim') { if (!t || t.techId) return toast('استلمها فني آخر', 'bad'); if (!confirm('استلام هذه التذكرة؟')) return; t.techId = ME.id; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: `استلم ${ME.name} التذكرة` }); await save(); toast('أصبحت التذكرة باسمك', 'ok'); return techTicket(TT); }
+  if (a === 'claim') { if (!t || t.techId) return toast('استلمها فني آخر', 'bad'); if (!(await ask({ title: `استلام التذكرة #${t.no}`, text: `${esc(t.sub.name)} · ${esc(t.sub.area)}<br>ستصبح التذكرة باسمك وتختفي من بقية الفنيين.`, tone: 'brand', icon: 'tk', ok: 'استلام التذكرة' }))) return; t.techId = ME.id; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: `استلم ${ME.name} التذكرة` }); await save(); toast('أصبحت التذكرة باسمك', 'ok'); return techTicket(TT); }
   if (a === 'punch') return punch();
   if (a === 'back') { TT = null; return renderTech(); }
   if (a === 'photo') return $('#phF').click();
@@ -88,6 +93,6 @@ document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') r
   if (a === 'arrive') { toast('جارٍ تحديد موقعك…'); let loc; try { loc = await getLoc(); } catch (x) { return toast(x.message, 'bad'); } t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'arr', text: 'وصلت إلى موقع المشترك', loc }); if (t.status === 'open') t.status = 'prog'; save(); toast('سُجّلت الزيارة', 'ok'); techTicket(TT); return restoreText(); }
   if (a === 'upd' || a === 'solve') { const txt = draft.trim(); if (!UPD.photo && !UPD.loc) return toast('أرفق صورة أو موقعاً قبل الإرسال', 'bad'); if (a === 'upd' && !txt) return toast('اكتب نص التحديث', 'bad');
     let rx = null; const rb = $('#rB'), ra = $('#rA'); if (a === 'solve' && rb) { const B = parseFloat(rb.value), A = parseFloat(ra.value); if (isNaN(A)) return toast('أدخل قوة الإشارة بعد الإصلاح', 'bad'); rx = { b: isNaN(B) ? null : -Math.abs(B), a: -Math.abs(A) }; }
-    if (a === 'solve' && !confirm('تأكيد حل المشكلة؟ سيتحقق المكتب من المشترك قبل الإغلاق.')) return;
+    if (a === 'solve' && !(await ask({ title: 'تأكيد حل المشكلة', text: 'سيتواصل المكتب مع المشترك للتأكد قبل إغلاق التذكرة.', tone: 'ok', icon: 'ck', ok: 'نعم، تم الحل' }))) return;
     t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: a === 'solve' ? 'res' : 'note', text: txt || 'تم حل المشكلة', photo: UPD.photo, loc: UPD.loc }); if (rx) t.rx = rx; t.status = a === 'solve' ? 'res' : (t.status === 'open' ? 'prog' : t.status);
     save(); UPD = { photo: null, loc: null }; draft = ''; toast(a === 'solve' ? 'أُرسل للمكتب لتأكيد الإغلاق' : 'أُرسل التحديث', 'ok'); techTicket(TT); } });

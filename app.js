@@ -75,7 +75,7 @@ async function authed(fu) { if (STORE.busy) return;
 function msgScreen(t, p, load) { $('#root').innerHTML = `<div class="msgs">${load ? '<div class="spin"></div>' : `<img src="mark.png" alt=""><h2>${t}</h2><p>${p}</p><button class="btn grad" onclick="location.reload()">إعادة المحاولة</button>`}</div>`; }
 /* عند وصول أي تغيير من قاعدة البيانات */
 function onData() { if (!ME) return; const n = DB.users.find(u => u.id === ME.id); if (n) { if (n.off) return AUTH.signOut(); ME = n; }
-  if (document.querySelector('.mdl,.drw-wrap,.lb') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { window.__dirty = 1; return; }
+  if (document.querySelector('.mdl,.drw-wrap,.lb,.dlg') || (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) { window.__dirty = 1; return; }
   window.__dirty = 0; const y = window.scrollY; if (ME.role === 'tech') { TT ? techTicket(TT) : renderTech(); } else renderPageOrDesk(); window.scrollTo(0, y); }
 setInterval(() => { if (window.__dirty) onData(); }, 3000);
 function renderPageOrDesk() { renderDesk(); }
