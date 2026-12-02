@@ -31,12 +31,14 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /tickets/{id} {
-      allow read: if staff() || (tech() && resource.data.techId == request.auth.uid);
+      allow read: if staff() || (tech() && (resource.data.techId == request.auth.uid || resource.data.techId == null));
       allow create: if staff();
       allow update: if staff()
         || (tech() && resource.data.techId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updates', 'status', 'rx'])
-            && request.resource.data.status in ['prog', 'res']);
+            && request.resource.data.status in ['prog', 'res'])
+        || (tech() && resource.data.techId == null && request.resource.data.techId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['techId', 'updates']));
       allow delete: if admin();
     }
     match /att/{id} {

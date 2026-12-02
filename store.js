@@ -18,20 +18,22 @@ const STORE = {
     try { FS.enablePersistence({ synchronizeTabs: true }).catch(() => { }); } catch (e) { }
     return true;
   },
-  reset() { this.unsubs.forEach(u => u()); this.unsubs = []; this.known = {}; this.knownSet = ''; this.ready = false; COLS.forEach(c => DB[c] = []); },
+  reset() { this.unsubs.forEach(u => u()); this.unsubs = []; this.known = {}; this.owners = {}; this.knownSet = ''; this.ready = false; COLS.forEach(c => DB[c] = []); },
   /* يستقبل التغييرات ويحدّث العناصر في مكانها حتى تبقى المراجع المفتوحة صالحة */
-  apply(col, snap) {
-    const K = this.known[col] || (this.known[col] = {});
+  owners: {},
+  apply(col, snap, lk) {
+    const K = this.known[col] || (this.known[col] = {}), O = this.owners[col] || (this.owners[col] = {});
     snap.docChanges().forEach(ch => {
-      const id = ch.doc.id, i = DB[col].findIndex(x => x.id === id);
-      if (ch.type === 'removed') { if (i > -1) DB[col].splice(i, 1); delete K[id]; return; }
+      const id = ch.doc.id, i = DB[col].findIndex(x => x.id === id), own = O[id] || (O[id] = new Set());
+      if (ch.type === 'removed') { own.delete(lk); if (own.size) return; delete O[id]; if (i > -1) DB[col].splice(i, 1); delete K[id]; return; }
+      own.add(lk);
       const d = Object.assign(ch.doc.data(), { id });
       if (i > -1) { const o = DB[col][i]; Object.keys(o).forEach(k => delete o[k]); Object.assign(o, d); } else DB[col].push(d);
       K[id] = stable(d);
     });
     this.changed();
   },
-  listen(col, q) { this.unsubs.push(q.onSnapshot(s => this.apply(col, s), e => this.err(e))); },
+  listen(col, q, lk = col) { this.unsubs.push(q.onSnapshot(s => this.apply(col, s, lk), e => this.err(e))); },
   start(me) {
     this.reset(); const now = Date.now(), D = 864e5, staff = me.role !== 'tech', c = n => FS.collection(n);
     this.listen('users', c('users'));
@@ -44,6 +46,7 @@ const STORE = {
       this.listen('log', c('log').orderBy('at', 'desc').limit(300));
     } else {
       ['tickets', 'att', 'alerts', 'ded'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
+      this.listen('tickets', c('tickets').where('techId', '==', null), 'pool');
     }
   },
   changed() { clearTimeout(this.rTimer); this.rTimer = setTimeout(() => window.onData && onData(), 250); },

@@ -1,7 +1,7 @@
 /* ===== تطبيق الفني ===== */
 let TP = 'home', TT = null, TKF = 'active', WATCH = null, LOCBAD = 0;
 function renderTech() { if (TT) return techTicket(TT);
-  const a = attToday(ME.id), mine = DB.tickets.filter(t => t.techId === ME.id), act = mine.filter(t => t.status !== 'closed'), s = techStats(ME.id);
+  const a = attToday(ME.id), mine = DB.tickets.filter(t => t.techId === ME.id), pool = DB.tickets.filter(t => !t.techId && t.status !== 'closed'), act = mine.filter(t => t.status !== 'closed'), s = techStats(ME.id);
   const on = a && a.in && !a.out, h = new Date().getHours();
   let body = '';
   if (TP === 'home') body = `<div class="card att-card"><div class="row"><div style="flex:1"><div class="st">${on ? 'في الدوام منذ ' + hm(a.in.at) : a && a.out ? 'انتهى دوامك اليوم' : 'لم تسجّل حضورك بعد'}</div><div class="clk num" id="tClk">${hm(Date.now())}</div></div>
@@ -9,6 +9,7 @@ function renderTech() { if (TT) return techTicket(TT);
      ${LOCBAD && on ? `<div class="warnbox" style="margin-top:12px;background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)">${ic('alert')}<div><b style="color:var(--bad)">خدمة الموقع متوقفة</b><span class="hint">لن يُحتسب دوامك حتى تعيد تفعيلها، وقد أُبلغت الإدارة.</span></div></div>` : ''}
      <div class="att-steps"><div><b>${t12((ME.shift || {}).start || '09:00')}</b>بداية الدوام</div><div><b>${t12((ME.shift || {}).end || '17:00')}</b>نهاية الدوام</div><div><b class="num">${a && a.in ? durTxt(attDur(a)) : '—'}</b>مدة اليوم</div></div></div>
     <div class="stat3"><div><b class="num">${act.length}</b><small>تذاكر نشطة</small></div><div><b class="num">${s.net}</b><small>صافي الشهر</small></div><div><b class="num">${s.visits}</b><small>زيارات الشهر</small></div></div>
+    ${pool.length ? `<div class="tsec"><h3>تذاكر بانتظار فني</h3><small>${pool.length} بدون إسناد</small></div>${pool.sort((x, y) => (y.prio === 'urgent') - (x.prio === 'urgent') || y.at - x.at).map(tkCard).join('')}` : ''}
     <div class="tsec"><h3>تذاكري النشطة</h3><small>${act.length ? 'الأحدث أولاً' : ''}</small></div>${act.length ? act.sort((x, y) => (y.prio === 'urgent') - (x.prio === 'urgent') || y.at - x.at).map(tkCard).join('') : `<div class="card empty">لا توجد تذاكر مسندة إليك حالياً.</div>`}`;
   else if (TP === 'list') { const L = mine.filter(t => TKF === 'active' ? t.status !== 'closed' : t.status === 'closed').sort((x, y) => y.at - x.at); body = `<div class="seg" style="align-self:flex-start"><button data-tkf="active" class="${TKF === 'active' ? 'on' : ''}">النشطة</button><button data-tkf="closed" class="${TKF === 'closed' ? 'on' : ''}">المغلقة</button></div>${L.length ? L.map(tkCard).join('') : '<div class="card empty">لا توجد تذاكر.</div>'}`; }
   else if (TP === 'stats') { body = `<div class="card card-b"><div class="hint">${MON[new Date().getMonth()]} ${new Date().getFullYear()}</div><div style="display:flex;align-items:baseline;gap:8px;margin-top:4px"><b class="num" style="font-size:40px;color:var(--brand)">${s.net}</b><span class="hint">تذكرة صافية</span></div><div class="hint">مغلقة <span class="num">${s.closed}</span> · مخصومة <span class="num">${s.ded}</span></div></div>
@@ -50,7 +51,7 @@ function techTicket(id) { const t = DB.tickets.find(x => x.id === id); if (!t) {
    <div class="card card-b"><b style="font-size:18px">${esc(t.sub.name)}</b><div class="hint">${esc(t.sub.area)}</div><div style="display:flex;gap:8px;margin-top:12px"><a class="btn soft" href="tel:${esc(t.sub.phone)}" style="flex:1">${ic('call')}اتصال</a><a class="btn sec" href="https://maps.google.com/?q=${encodeURIComponent(t.sub.area)}" target="_blank" rel="noopener" style="flex:1">${ic('map')}الخريطة</a></div>
     <dl class="kv" style="margin-top:14px"><dt>العطل</dt><dd>${esc(t.type)}${t.prio === 'urgent' ? ' <span class="bdg urg plain">عاجلة</span>' : ''}</dd><dt>الموضع</dt><dd>${FAULT[t.fault][0]}</dd><dt>اليوزر</dt><dd dir="ltr" style="text-align:right">${esc(t.sub.user || '—')}</dd><dt>السيريال</dt><dd dir="ltr" style="text-align:right">${esc(t.sub.serial || '—')}</dd></dl>${t.desc ? `<p style="margin-top:12px;font-size:14px;color:var(--ink2);background:var(--card2);padding:10px 12px;border-radius:10px">${esc(t.desc)}</p>` : ''}</div>
    ${t.status === 'res' ? `<div class="warnbox" style="background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 35%,transparent)">${ic('ck')}<div><b style="color:var(--ok)">بانتظار تأكيد المكتب</b><span class="hint">سيتواصل المكتب مع المشترك ويغلق التذكرة.</span></div></div>` : ''}
-   ${t.status !== 'closed' && t.status !== 'res' ? `${!arrived ? `<button class="btn grad lg blk" data-t="arrive">${ic('pin')}وصلت إلى موقع المشترك</button>` : ''}
+   ${!t.techId ? `<div class="warnbox">${ic('tk')}<div><b>التذكرة غير مسندة</b><span class="hint">استلمها حتى تُسجَّل باسمك وتظهر ضمن تذاكرك.</span></div></div><button class="btn grad lg blk" data-t="claim">${ic('ck')}استلام التذكرة</button>` : t.status !== 'closed' && t.status !== 'res' ? `${!arrived ? `<button class="btn grad lg blk" data-t="arrive">${ic('pin')}وصلت إلى موقع المشترك</button>` : ''}
     <div class="card card-b upbox"><b>إضافة تحديث</b><textarea class="inp" id="uT" placeholder="اكتب ما قمت به أو ما لاحظته…"></textarea>
      <div class="attach"><button data-t="photo" class="${UPD.photo ? 'on' : ''}">${ic('cam')}<span>${UPD.photo ? 'تم إرفاق صورة' : 'إرفاق صورة'}</span></button><button data-t="loc" class="${UPD.loc ? 'on' : ''}">${ic('pin')}<span>${UPD.loc ? 'تم إرفاق الموقع' : 'إرفاق الموقع'}</span></button></div>
      ${UPD.photo ? `<div class="prev"><img src="${UPD.photo}" alt=""><button class="btn sec sm" data-t="rmphoto">إزالة</button></div>` : ''}
@@ -74,6 +75,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') r
   if (a === 'theme') { toggleTheme(); return TT ? techTicket(TT) : renderTech(); }
   if (a === 'logout') return logout();
   if (a === 'pass') return passSheet();
+  if (a === 'claim') { if (!t || t.techId) return toast('استلمها فني آخر', 'bad'); if (!confirm('استلام هذه التذكرة؟')) return; t.techId = ME.id; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: `استلم ${ME.name} التذكرة` }); await save(); toast('أصبحت التذكرة باسمك', 'ok'); return techTicket(TT); }
   if (a === 'punch') return punch();
   if (a === 'back') { TT = null; return renderTech(); }
   if (a === 'photo') return $('#phF').click();
