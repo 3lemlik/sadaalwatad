@@ -26,9 +26,11 @@ function renderTech() { if (TT) return techTicket(TT);
    <nav class="tnav"><i class="tn-ind"></i>${[['home', 'home', 'الرئيسية'], ['list', 'tk', 'تذاكري'], ['stats', 'rep', 'إنجازي'], ['me', 'user', 'حسابي']].map(([k, i, n]) => `<button data-tp="${k}" class="${TP === k ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('')}</nav></div>`;
   placeInd(); if (on) startWatch(); }
 /* مؤشر الشريط السفلي: ينزلق من الزر السابق إلى الزر الجديد */
-let INDFROM = null, TPOP = 0;
+let INDFROM = null, TPOP = 0, INDTP = null;
 function placeInd(anim) { const nav = $('.tnav'), ind = nav && nav.querySelector('.tn-ind'), btn = nav && nav.querySelector('button.on'); if (!ind || !btn) return;
   const to = btn.offsetLeft, w = btn.offsetWidth; if (TPOP) { nav.classList.add('pop'); TPOP = 0; } ind.style.width = w + 'px';
+  const moved = INDTP !== null && INDTP !== TP; INDTP = TP;
+  if (!moved) { ind.style.transition = 'none'; ind.style.transform = `translateX(${to}px)`; void ind.offsetWidth; ind.style.transition = ''; INDFROM = to; return; }
   if (INDFROM !== null && INDFROM !== to) { ind.style.transition = 'none'; ind.style.transform = `translateX(${INDFROM}px)`; void ind.offsetWidth; ind.style.transition = ''; requestAnimationFrame(() => { ind.style.transform = `translateX(${to}px)`; }); }
   else ind.style.transform = `translateX(${to}px)`; INDFROM = to; }
 window.addEventListener('resize', () => { INDFROM = null; placeInd(); });
