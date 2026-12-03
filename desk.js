@@ -10,7 +10,7 @@ function presTag(id) { const p = presOf(id), a = attToday(id), duty = a && a.in 
   const geo = p.geo === 'off' ? '<span class="pres geo off">الموقع مطفأ</span>' : p.geo === 'on' && p.s !== 'off' ? '<span class="pres geo on">الموقع مفعل</span>' : '';
   return `<small class="presw">${main}${geo}</small>`; }
 setInterval(() => { if (ME && ME.role !== 'tech' && $('#desk')) onData(); }, 60000);
-const NAV = () => [['dash', 'dash', 'لوحة المتابعة'], ['tickets', 'tk', 'التذاكر'], ['techs', 'users', 'الفنيون'], ['att', 'clock', 'الحضور والدوام'], ['mats', 'box', 'المواد والعهدة'], ...(isAdmin() ? [['rep', 'rep', 'التقارير الشهرية'], ['set', 'gear', 'الإعدادات']] : [])];
+const NAV = () => [['dash', 'dash', 'لوحة المتابعة'], ['tickets', 'tk', 'التذاكر'], ['techs', 'users', 'الفنيون'], ['att', 'clock', 'الحضور والدوام'], ['mats', 'box', 'المواد والعهدة'], ['ann', 'bell', 'التبليغات'], ...(isAdmin() ? [['rep', 'rep', 'التقارير الشهرية'], ['set', 'gear', 'الإعدادات']] : [])];
 const TITLES = { dash: 'لوحة المتابعة', tickets: 'التذاكر', techs: 'الفنيون', att: 'الحضور والدوام', rep: 'التقارير الشهرية', set: 'الإعدادات' };
 function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = DB.alerts.filter(a => a.status === 'pending').length, active = DB.tickets.filter(t => t.status !== 'closed').length;
   $('#root').innerHTML = `<div id="desk" class="${localStorage.getItem('sat_side') === '1' ? 'col' : ''}"><aside class="side"><div class="brand">${logo()}<div class="bt"><b>صدى الوتد</b><small>نظام إدارة الصيانة</small></div><button class="ib side-t" data-act="side" title="طي القائمة">${ic('side')}</button></div>
@@ -23,7 +23,7 @@ function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = D
   $('#gq').onkeydown = e => { if (e.key === 'Enter') { TF.q = e.target.value.trim(); TF.st = 'all'; go('tickets'); } };
   renderPage(); }
 function go(p) { PG = p; $('#desk') && $('#desk').classList.remove('navopen'); $('.scrim') && $('.scrim').remove(); renderDesk(); window.scrollTo(0, 0); }
-function renderPage() { const el = $('#page'); ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, mats: pMats }[PG] || pDash)(el); }
+function renderPage() { const el = $('#page'); ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, mats: pMats, ann: pAnn }[PG] || pDash)(el); }
 
 /* لوحة المتابعة */
 function pDash(el) { const T = DB.tickets, today = dayKey(Date.now()), open = T.filter(t => t.status === 'open'), prog = T.filter(t => t.status === 'prog'), res = T.filter(t => t.status === 'res');
@@ -228,6 +228,8 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-tech]'))) return techPanel(b.dataset.tech);
   if ((b = q('[data-al]'))) { const [id, st] = b.dataset.al.split('|'), a = DB.alerts.find(x => x.id === id); if (a) { a.status = st; a.by = ME.id; logA(`${st === 'absent' ? 'احتساب غياب' : 'تجاوز تنبيه'} ${U(a.tid).name}`); save(); toast(st === 'absent' ? 'احتسب غيابا' : 'تم تجاوز التنبيه'); renderDesk(); } return; }
   if ((b = q('[data-post]'))) return postView(b.dataset.post);
+  if ((b = q('[data-annnew]'))) return annSheet();
+  if ((b = q('[data-anv]'))) return annDetail(b.dataset.anv);
   if ((b = q('[data-mv]'))) return movSheet(b.dataset.mv, b.dataset.mt || '');
   if ((b = q('[data-mvdel]'))) { const v = DB.mov.find(x => x.id === b.dataset.mvdel); if (!v || !(await ask({ title: 'حذف الحركة', text: `${KIND[v.kind][0]} ${MAT(v.mat).name} ${nf(v.qty)} ${MAT(v.mat).unit} · ${esc(U(v.tid).name)}`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.mov = DB.mov.filter(x => x !== v); logA('حذف حركة مواد'); save(); return renderDesk(); }
   if ((b = q('[data-matedit]'))) return matSheet(MATS().find(x => x.id === b.dataset.matedit));
