@@ -5,7 +5,7 @@ function renderTech() { if (TT) return techTicket(TT);
   const on = a && a.in && !a.out, h = new Date().getHours();
   let body = '';
   if (TP === 'home') body = `<div class="card att-card"><div class="row att-top ${on ? 'on' : ''}"><div style="flex:1"><div class="st">${on ? 'في الدوام منذ ' + hm(a.in.at) : a && a.out ? 'انتهى دوامك اليوم' : 'لم تسجل حضورك بعد'}</div><div class="clk num" id="tClk">${hm(Date.now())}</div></div>
-     ${a && a.out ? `<button class="btn lg pch re" data-t="punch">${ic('fp')}استئناف الدوام</button>` : `<button class="btn lg pch ${on ? 'out' : 'in'}" data-t="punch">${ic('fp')}${on ? 'تسجيل الانصراف' : 'تسجيل الحضور'}</button>`}</div>
+     ${a && a.out ? `<button class="btn lg pch in" data-t="punch">${ic('fp')}تسجيل حضور</button>` : `<button class="btn lg pch ${on ? 'out' : 'in'}" data-t="punch">${ic('fp')}${on ? 'تسجيل الانصراف' : 'تسجيل الحضور'}</button>`}</div>
      ${LOCBAD && on ? `<div class="warnbox" style="margin-top:12px;background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)">${ic('alert')}<div><b style="color:var(--bad)">خدمة الموقع متوقفة</b><span class="hint">لن يحتسب دوامك حتى تعيد تفعيلها، وقد أبلغت الإدارة.</span></div></div>` : ''}
      <div class="att-steps"><div><b>${t12((ME.shift || {}).start || '09:00')}</b>بداية الدوام</div><div><b>${t12((ME.shift || {}).end || '17:00')}</b>نهاية الدوام</div><div><b class="num">${a && a.in ? durTxt(attDur(a)) : '—'}</b>مدة اليوم</div></div></div>
     <div class="stat3 st-ic"><div><i class="si s1">${ic('tk')}</i><b class="num">${act.length}</b><small>تذاكر نشطة</small></div><div><i class="si s2">${ic('ck')}</i><b class="num">${s.net}</b><small>صافي الشهر</small></div><div><i class="si s3">${ic('pin')}</i><b class="num">${s.visits}</b><small>زيارات الشهر</small></div></div>
@@ -52,10 +52,10 @@ function startWatch() { if (WATCH !== null || !navigator.geolocation) return; WA
 function stopWatch() { if (WATCH !== null && navigator.geolocation) navigator.geolocation.clearWatch(WATCH); WATCH = null; }
 function locOff() { if (GEO !== 'off') { GEO = 'off'; STORE.ping(document.hidden ? 'bg' : 'on'); } if (LOCBAD) return; LOCBAD = Date.now(); const a = attToday(ME.id); if (!a || !a.in || a.out) return; if (!DB.alerts.some(x => x.tid === ME.id && x.status === 'pending' && dayKey(x.at) === dayKey(Date.now()))) { DB.alerts.push({ id: uid(), tid: ME.id, at: Date.now(), type: 'locoff', status: 'pending', note: 'أوقف خدمة الموقع أثناء الدوام' }); save(); } if (TP === 'home' && !TT) renderTech(); }
 async function punch() { const a = attToday(ME.id), out = a && a.in && !a.out, resume = a && a.in && a.out;
-  if (out && !(await ask({ title: 'تسجيل الانصراف', text: 'سينتهي دوامك لهذا اليوم. يمكنك استئنافه لاحقا إذا سجلت بالخطأ.', tone: 'bad', icon: 'fp', ok: 'تسجيل الانصراف', cancel: 'البقاء في الدوام' }))) return; toast('جار التحقق من موقعك…');
+  if (out && !(await ask({ title: 'تسجيل الانصراف', text: 'يمكنك تسجيل الحضور مرة أخرى إذا رجعت للدوام.', tone: 'bad', icon: 'fp', ok: 'تسجيل الانصراف', cancel: 'البقاء في الدوام' }))) return; toast('جار التحقق من موقعك…');
   let loc; try { loc = await getLoc(); } catch (e) { return toast(e.message, 'bad'); }
   const d = distM(loc, DB.settings.office); if (d > DB.settings.office.radius + Math.min(loc.acc || 0, 60)) return toast(`لا يمكن التسجيل خارج المكتب، أنت على بعد ${fmtN(d)} م`, 'bad');
-  if (resume) { (a.gaps = a.gaps || []).push({ from: a.out.at, to: Date.now() }); a.out = null; LOCBAD = 0; toast('تم استئناف الدوام', 'ok'); }
+  if (resume) { (a.gaps = a.gaps || []).push({ from: a.out.at, to: Date.now() }); a.out = null; LOCBAD = 0; toast('تم تسجيل الحضور من جديد', 'ok'); }
   else if (out) { a.out = { at: Date.now(), loc }; stopWatch(); toast('تم تسجيل الانصراف، يعطيك العافية', 'ok'); } else { DB.att.push({ id: uid(), tid: ME.id, day: dayKey(Date.now()), in: { at: Date.now(), loc }, out: null }); LOCBAD = 0; toast('تم تسجيل الحضور', 'ok'); }
   save(); renderTech(); }
 

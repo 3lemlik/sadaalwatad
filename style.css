@@ -635,3 +635,22 @@ html[data-theme=dark] #tapp::after{opacity:.14;background:linear-gradient(150deg
 .page{margin-inline:auto;max-width:1400px}.top{max-width:none}
 
 .bk{display:flex;flex-direction:column;gap:12px}.bk-c{display:flex;align-items:center;gap:8px;font-size:14px}.bk-c small{color:var(--mute)}.bk-a{display:flex;gap:8px;flex-wrap:wrap}.bk-p{min-height:18px}
+
+/* معاينة التقرير */
+.rp-box{width:min(1100px,100%)}
+.rp-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line)}.rp-bar select{width:auto;height:38px}
+.rp-body{background:var(--card2);padding:18px!important}
+.paper{background:#fff;color:#1F2B3D;max-width:1000px;margin:0 auto;padding:28px 30px;border-radius:6px;box-shadow:0 10px 30px -18px rgba(0,0,0,.35);font-family:Dubai,Almarai,sans-serif;direction:rtl}
+.pp-h{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:3px solid #0253AC}
+.pp-h img{width:46px;height:46px;object-fit:contain}.pp-h b{display:block;font-size:18px;color:#023286}.pp-h small{font-size:12px;color:#6B7686}
+.pp-t{text-align:left}.pp-t h2{font-size:18px;color:#1F2B3D}.pp-t small{font-size:13px;color:#0253AC;font-weight:700}
+.pp-s{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:16px 0}
+.pp-s div{border:1px solid #E3E8EF;border-radius:10px;padding:10px 12px;background:#F7F9FC}.pp-s small{display:block;font-size:12px;color:#6B7686}.pp-s b{font-size:20px;color:#023286}
+.pp-tb{width:100%;border-collapse:collapse;font-size:12.5px}
+.pp-tb th{background:#023286;color:#fff;font-weight:700;padding:8px 6px;text-align:right;white-space:nowrap}
+.pp-tb td{padding:7px 6px;border-bottom:1px solid #E8ECF2;white-space:nowrap;color:#1F2B3D}.pp-tb tr:nth-child(even) td{background:#F7F9FC}
+.pp-tb tr{page-break-inside:avoid}.pp-e{text-align:center!important;color:#8892A2;padding:24px!important}
+.pp-f{display:flex;justify-content:space-between;margin-top:16px;padding-top:10px;border-top:1px solid #E3E8EF;font-size:11px;color:#8892A2}
+@media(max-width:700px){.paper{padding:16px;overflow-x:auto}.pp-s{grid-template-columns:repeat(2,1fr)}.pp-h{flex-wrap:wrap}}
+@media print{body.printing>*:not(.repm){display:none!important}body.printing .repm{position:static;background:none;padding:0;display:block}body.printing .repm .mbox{box-shadow:none;max-height:none;width:auto;display:block}body.printing .repm .mh,body.printing .repm .rp-bar,body.printing .repm .mf{display:none!important}body.printing .rp-body{background:none;padding:0!important;overflow:visible}body.printing .paper{box-shadow:none;max-width:none;padding:0}}
+.pp-h .sp{flex:1}

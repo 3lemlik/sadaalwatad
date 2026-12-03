@@ -191,7 +191,7 @@ let REPM = monthKey(Date.now());
 function pRep(el) { const [y, mo] = REPM.split('-').map(Number), rows = techs().map(u => [u, techStats(u.id, REPM)]), tot = rows.reduce((a, [, s]) => ({ c: a.c + s.closed, v: a.v + s.visits, d: a.d + s.ded, n: a.n + s.net, w: a.w + s.workMin, x: a.x + s.extraMin }), { c: 0, v: 0, d: 0, n: 0, w: 0, x: 0 });
   const months = []; for (let i = 0; i < 6; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(monthKey(d.getTime())); }
   const T = DB.tickets.filter(t => monthKey(t.at) === REPM), byF = {}; T.forEach(t => byF[t.fault] = (byF[t.fault] || 0) + 1); const fmx = Math.max(1, ...Object.values(byF));
-  el.innerHTML = `<div class="ph"><div><h2>التقرير الشهري</h2><p>صافي التذاكر وساعات الدوام والإضافي لكل فني.</p></div><span class="sp"></span><select class="inp" id="rpM" style="width:auto">${months.map(k => `<option value="${k}" ${k === REPM ? 'selected' : ''}>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join('')}</select><button class="btn sec" data-act="repcsv">${ic('dl')}تصدير Excel</button><button class="btn sec" data-act="print">طباعة</button></div>
+  el.innerHTML = `<div class="ph"><div><h2>التقرير الشهري</h2><p>صافي التذاكر وساعات الدوام والإضافي لكل فني.</p></div><span class="sp"></span><select class="inp" id="rpM" style="width:auto">${months.map(k => `<option value="${k}" ${k === REPM ? 'selected' : ''}>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join('')}</select><button class="btn grad" data-act="repview">${ic('eye')}معاينة وتصدير</button></div>
   <div class="kpis"><div class="card kpi k3"><div class="t">تذاكر مغلقة${ic('ck')}</div><b class="num">${tot.c}</b><small>${tot.v} زيارة ميدانية</small></div><div class="card kpi k1"><div class="t">تذاكر جديدة${ic('tk')}</div><b class="num">${T.length}</b><small>فتحت خلال الشهر</small></div><div class="card kpi k2"><div class="t">ساعات الدوام${ic('clock')}</div><b class="num">${Math.round(tot.w / 60)}</b><small>منها <span class="num">${Math.round(tot.x / 60)}</span> ساعة إضافية</small></div><div class="card kpi k4"><div class="t">الخصومات${ic('minus')}</div><b class="num">${tot.d}</b><small>تذكرة مخصومة</small></div></div>
   <div class="cols"><div class="card"><div class="card-h"><h3>ملخص الفنيين — ${MON[mo - 1]} ${y}</h3></div><div class="tw"><table class="tbl"><thead><tr><th>الفني</th><th>مغلقة</th><th>خصم</th><th>الصافي</th><th>أيام الحضور</th><th>تأخير</th><th>غياب</th><th>ساعات</th><th>إضافي</th></tr></thead><tbody>${rows.map(([u, s]) => `<tr data-tech="${u.id}"><td>${esc(u.name)}</td><td class="num">${s.closed}</td><td class="num" style="color:var(--bad)">${s.ded || 0}</td><td><b class="num" style="color:var(--brand)">${s.net}</b></td><td class="num">${s.days}</td><td class="num">${s.late}</td><td class="num">${s.absent}</td><td class="num">${(s.workMin / 60).toFixed(1)}</td><td class="num" style="color:var(--ok)">${(s.extraMin / 60).toFixed(1)}</td></tr>`).join('')}</tbody></table></div></div>
    <div class="card"><div class="card-h"><h3>مواضع الأعطال</h3><small>${T.length} تذكرة</small></div><div class="card-b"><div class="bars">${Object.entries(FAULT).map(([k, [n]]) => `<div class="br"><span>${n}</span><div class="trk"><i style="width:${(byF[k] || 0) / fmx * 100}%"></i></div><b class="num">${byF[k] || 0}</b></div>`).join('')}</div></div></div></div>`;
@@ -240,6 +240,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
     if (a === 'csv') csv('tickets.csv', [['الرقم', 'التاريخ', 'المشترك', 'الهاتف', 'اليوزر', 'السيريال', 'المنطقة', 'العطل', 'الموضع', 'الأولوية', 'الفني', 'الحالة', 'تاريخ الإغلاق', 'الزيارات'], ...DB.tickets.map(t => [t.no, dfmt(t.at), t.sub.name, t.sub.phone, t.sub.user, t.sub.serial, t.sub.area, t.type, FAULT[t.fault][0], t.prio === 'urgent' ? 'عاجلة' : 'عادية', U(t.techId).name, STATUS[t.status][0], t.closedAt ? dfmt(t.closedAt) : '', t.updates.filter(u => u.kind === 'arr').length])]);
     if (a === 'repcsv') csv(`report-${REPM}.csv`, [['الفني', 'مغلقة', 'زيارات', 'خصم', 'الصافي', 'أيام الحضور', 'تأخير', 'غياب', 'ساعات الدوام', 'ساعات إضافية'], ...techs().map(u => { const s = techStats(u.id, REPM); return [u.name, s.closed, s.visits, s.ded, s.net, s.days, s.late, s.absent, (s.workMin / 60).toFixed(1), (s.extraMin / 60).toFixed(1)]; })]);
     if (a === 'print') window.print();
+    if (a === 'repview') repView('techs');
     if (a === 'here') { if (!navigator.geolocation) return toast('المتصفح لا يدعم تحديد الموقع', 'bad'); toast('جار تحديد الموقع…'); navigator.geolocation.getCurrentPosition(p => { $('#sLa').value = p.coords.latitude.toFixed(6); $('#sLo').value = p.coords.longitude.toFixed(6); toast('تم تحديد موقعك، اضغط حفظ', 'ok'); }, () => toast('تعذر تحديد الموقع، تأكد من السماح بالوصول', 'bad'), { enableHighAccuracy: true, timeout: 15000 }); }
     if (a === 'saveset') { const s = DB.settings; if ($('#sLa')) { s.office = { lat: +$('#sLa').value, lng: +$('#sLo').value, radius: +$('#sR').value || 150, set: true }; } if ($('#sRp')) s.repeatDays = +$('#sRp').value || 30; logA('تعديل الإعدادات'); save(); toast('تم حفظ الإعدادات', 'ok'); }
     if (a === 'addoffice') officeSheet();
@@ -359,3 +360,58 @@ document.addEventListener('change', async e => { if (e.target.id !== 'rsF') retu
   catch (x) { console.warn(x); toast(x.code === 'permission-denied' ? 'لا تملك صلاحية الاستعادة، انشر قواعد الحماية الأخيرة' : 'تعذرت الاستعادة', 'bad'); } });
 /* تذكير المدير إذا مر أسبوع بلا نسخة */
 let BKNOTE = false; setInterval(() => { if (BKNOTE || !ME || ME.role !== 'admin' || !STORE.knownSet) return; BKNOTE = true; const lb = DB.settings.lastBackup; if (!lb || Date.now() - lb.at > 7 * 864e5) toast(lb ? `مر ${Math.floor((Date.now() - lb.at) / 864e5)} يوم على آخر نسخة احتياطية` : 'لم تؤخذ نسخة احتياطية بعد، من الإعدادات', 'warn'); }, 8000);
+
+/* ===== التقارير: معاينة وتصدير PDF و Excel ===== */
+function attRows(mk, tid) { const today = dayKey(Date.now()), [Y, M] = mk.split('-').map(Number), last = mk === today.slice(0, 7) ? +today.slice(8) : new Date(Y, M, 0).getDate(), L = [];
+  techs().filter(u => !tid || u.id === tid).forEach(u => { const sh = u.shift || { start: '09:00', end: '17:00' }, [h, mi] = sh.start.split(':').map(Number);
+    for (let d = last; d >= 1; d--) { const day = `${mk}-${String(d).padStart(2, '0')}`, dt = new Date(Y, M - 1, d), a = DB.att.find(x => x.tid === u.id && x.day === day), ab = DB.alerts.find(x => x.tid === u.id && x.status === 'absent' && dayKey(x.at) === day);
+      if (!a && !ab && (dt.getDay() === 5 || day === today)) continue;
+      const late = a && a.in && new Date(a.in.at).getHours() * 60 + new Date(a.in.at).getMinutes() > h * 60 + mi + 10;
+      L.push({ day, u, a, ab, st: ab ? 'غياب' : !a ? 'لم يسجل حضورا' : late ? 'حاضر متأخر' : 'حاضر' }); } });
+  return L.sort((x, y) => y.day.localeCompare(x.day) || x.u.name.localeCompare(y.u.name, 'ar')); }
+const plain = s => noH(String(s ?? '')).replace(/[\u2066-\u2069]/g, '');
+function repData(kind, mk) { const [Y, M] = mk.split('-').map(Number), period = `${MON[M - 1]} ${Y}`;
+  if (kind === 'tickets') { const T = DB.tickets.filter(t => monthKey(t.at) === mk).sort((a, b) => a.no - b.no);
+    return { title: 'سجل التذاكر', period, sum: [['عدد التذاكر', T.length], ['مغلقة', T.filter(t => t.status === 'closed').length], ['نشطة', T.filter(t => t.status !== 'closed').length], ['مكررة', T.filter(t => repeats(t.sub, t.id).length).length]],
+      cols: ['الرقم', 'التاريخ', 'المشترك', 'الهاتف', 'المنطقة', 'العطل', 'الفني', 'الحالة', 'مدة الإنجاز'],
+      rows: T.map(t => { const ra = t.techId ? resAt(t, t.techId) : null, took = t.status === 'closed' && ra ? ra - assignAt(t, t.techId) : 0; return [t.no, `${new Date(t.at).getDate()}/${M} ${plain(hm(t.at))}`, t.sub.name, t.sub.phone, t.sub.area, t.type, t.techId ? U(t.techId).name : 'غير مسندة', STATUS[t.status][0], took > 0 ? plain(durTxt(took)) : '—']; }) }; }
+  if (kind === 'att') { const L = attRows(mk); return { title: 'سجل الحضور والغياب', period, sum: [['حضور', L.filter(r => r.st.startsWith('حاضر')).length], ['تأخير', L.filter(r => r.st === 'حاضر متأخر').length], ['غياب', L.filter(r => r.st === 'غياب').length], ['بلا تسجيل', L.filter(r => r.st === 'لم يسجل حضورا').length]],
+      cols: ['التاريخ', 'اليوم', 'الفني', 'الحضور', 'الانصراف', 'المدة', 'الحالة'],
+      rows: L.map(r => [`${r.day.slice(8)}/${r.day.slice(5, 7)}`, DAYS[new Date(r.day).getDay()], r.u.name, r.a && r.a.in ? plain(hm(r.a.in.at)) : '—', r.a && r.a.out ? plain(hm(r.a.out.at)) : '—', r.a && r.a.in ? plain(durTxt(attDur(r.a))) : '—', r.st]) }; }
+  const P = perf(mk), tot = P.reduce((a, r) => ({ c: a.c + r.s.closed, n: a.n + r.s.net, w: a.w + r.s.workMin, x: a.x + r.s.extraMin }), { c: 0, n: 0, w: 0, x: 0 });
+  return { title: 'ملخص أداء الفنيين', period, sum: [['تذاكر مغلقة', tot.c], ['صافي التذاكر', tot.n], ['ساعات الدوام', Math.round(tot.w / 60)], ['ساعات إضافية', Math.round(tot.x / 60)]],
+    cols: ['المرتبة', 'الفني', 'المستوى', 'التقييم', 'مغلقة', 'خصم', 'الصافي', 'متوسط الإنجاز', 'أيام الحضور', 'تأخير', 'غياب', 'ساعات', 'إضافي'],
+    rows: P.map(r => [r.rank, r.u.name, r.lvl[0], r.score, r.s.closed, r.s.ded, r.s.net, r.avg ? plain(durTxt(r.avg)) : '—', r.s.days, r.s.late, r.s.absent, (r.s.workMin / 60).toFixed(1), (r.s.extraMin / 60).toFixed(1)]) }; }
+function repPaper(d) { return `<div class="paper" id="paper"><header class="pp-h"><img src="mark.png" alt=""><div><b>صدى الوتد</b><small>لحلول التقنية والطاقة</small></div><span class="sp"></span><div class="pp-t"><h2>${d.title}</h2><small>${d.period}</small></div></header>
+  <div class="pp-s">${d.sum.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+  <table class="pp-tb"><thead><tr>${d.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${d.rows.length ? d.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${d.cols.length}" class="pp-e">لا توجد بيانات لهذه الفترة</td></tr>`}</tbody></table>
+  <footer class="pp-f"><span>أُنشئ بواسطة ${esc(ME.name)} · ${plain(dfmt(Date.now()))}</span><span>نظام صدى الوتد لإدارة الصيانة</span></footer></div>`; }
+let REPK = 'techs';
+function repView(kind) { REPK = kind || REPK; const months = []; for (let i = 0; i < 12; i++) { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - i); months.push(monthKey(x.getTime())); }
+  document.querySelectorAll('.repm').forEach(x => x.remove());
+  const m = document.createElement('div'); m.className = 'mdl repm';
+  const draw = () => { const d = repData(REPK, REPM); m.querySelector('.rp-body').innerHTML = repPaper(d); m._d = d; };
+  m.innerHTML = `<div class="mbox wide rp-box"><div class="mh"><h3>معاينة التقرير</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div>
+    <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><select class="inp" id="rpM2">${months.map(k => `<option value="${k}" ${k === REPM ? 'selected' : ''}>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join('')}</select></div>
+    <div class="rp-body mb"></div>
+    <div class="mf"><button class="btn grad" data-pdf>${ic('dl')}تنزيل PDF</button><button class="btn okb" data-xls>${ic('dl')}تنزيل Excel</button><button class="btn sec" data-prt>طباعة</button></div></div>`;
+  document.body.appendChild(m); draw();
+  m.addEventListener('click', async e => { if (e.target === m || e.target.closest('[data-close]')) return m.remove(); const k = e.target.closest('[data-rk]');
+    if (k) { REPK = k.dataset.rk; m.querySelectorAll('[data-rk]').forEach(b => b.classList.toggle('on', b === k)); return draw(); }
+    if (e.target.closest('[data-xls]')) return repXlsx(m._d);
+    if (e.target.closest('[data-pdf]')) return repPdf(m._d, e.target.closest('[data-pdf]'));
+    if (e.target.closest('[data-prt]')) { document.body.classList.add('printing'); window.print(); setTimeout(() => document.body.classList.remove('printing'), 500); } });
+  m.querySelector('#rpM2').onchange = e => { REPM = e.target.value; draw(); }; }
+function loadLib(src, g) { return window[g] ? Promise.resolve(window[g]) : new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(window[g]); s.onerror = () => rej(new Error('تعذر تحميل أداة التصدير، تحقق من الاتصال')); document.head.appendChild(s); }); }
+const repName = (d, ext) => `${d.title.replace(/\s+/g, '-')}-${REPM}.${ext}`;
+async function repXlsx(d) { try { const X = await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'XLSX');
+    const aoa = [['صدى الوتد لحلول التقنية والطاقة'], [d.title + ' · ' + d.period], [], ...d.sum.map(([k, v]) => [k, v]), [], d.cols, ...d.rows];
+    const ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = d.cols.map((c, i) => ({ wch: Math.max(c.length + 4, ...d.rows.map(r => String(r[i] ?? '').length + 2), 10) }));
+    ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: d.cols.length - 1 } }, { s: { r: 1, c: 0 }, e: { r: 1, c: d.cols.length - 1 } }];
+    const wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] }; X.utils.book_append_sheet(wb, ws, d.title.slice(0, 30)); X.writeFile(wb, repName(d, 'xlsx')); toast('نُزّل ملف Excel', 'ok'); }
+  catch (x) { console.warn(x); toast(x.message || 'تعذر التصدير', 'bad'); } }
+async function repPdf(d, btn) { const el = $('#paper'); if (!el) return; btn.disabled = true; const t = btn.innerHTML; btn.textContent = 'جار التجهيز…';
+  try { const H = await loadLib('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js', 'html2pdf'); const wide = d.cols.length > 8;
+    await H().set({ margin: [8, 8, 10, 8], filename: repName(d, 'pdf'), image: { type: 'jpeg', quality: .95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: wide ? 'landscape' : 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(el).save(); toast('نُزّل ملف PDF', 'ok'); }
+  catch (x) { console.warn(x); toast('تعذر إنشاء PDF، استخدم زر الطباعة واختر الحفظ PDF', 'bad'); }
+  btn.disabled = false; btn.innerHTML = t; }
