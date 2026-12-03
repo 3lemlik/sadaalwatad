@@ -163,15 +163,14 @@ setInterval(() => { if (window.__dirty) onData(); }, 3000);
 function renderPageOrDesk() { renderDesk(); }
 
 /* ===== تسجيل الدخول ===== */
-function renderLogin(err) { clearOverlays(); const y = new Date().getFullYear(); $('#root').innerHTML = `<div id="login">
-  <aside class="lg-art" aria-hidden="true"><svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke-linecap="round"><path d="M-40 560 C 140 470 260 640 640 360" class="l1"/><path d="M-40 610 C 170 530 300 700 640 430" class="l2"/><path d="M-40 500 C 110 410 330 560 640 250" class="l2"/><path d="M-40 660 C 200 600 330 750 640 520" class="l3"/><path d="M-40 450 C 90 360 360 480 640 150" class="l3"/></g><g class="dots"><circle cx="455" cy="356" r="4"/><circle cx="182" cy="520" r="3"/><circle cx="560" cy="246" r="3"/><circle cx="300" cy="640" r="2.5"/></g></svg><img src="mark.png" class="lg-wm logo-l" alt=""><img src="mark-d.png" class="lg-wm logo-d" alt=""></aside>
-  <main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
-   <div class="lg-box"><div class="lg-bn">${logo()}<b>صدى الوتد</b></div><h1>تسجيل الدخول</h1><p>أدخل اسم المستخدم وكلمة المرور</p>
+function renderLogin(err) { clearOverlays(); const y = new Date().getFullYear(); $('#root').innerHTML = `<div id="login" class="lv-b"><img class="lg-wmk logo-l" src="mark.png" alt=""><img class="lg-wmk logo-d" src="mark-d.png" alt="">
+  <button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
+  <div class="lg-box"><div class="lg-hd">${logo()}<div><b>صدى الوتد</b><small>تسجيل الدخول إلى النظام</small></div></div>
    <form class="lg-form" id="lgF" autocomplete="on"><div class="fld"><label>اسم المستخدم</label><div class="inp-ic">${ic('user')}<input class="inp" id="lgU" autocomplete="username" autocapitalize="off" dir="auto" placeholder="أدخل اسم المستخدم"></div></div>
    <div class="fld"><label>كلمة المرور</label><div class="inp-ic">${ic('lock')}<input class="inp" id="lgP" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" class="eye" data-eye title="إظهار كلمة المرور">${ic('eye')}</button></div></div>
    <label class="rem"><input type="checkbox" id="lgR" checked> تذكرني على هذا الجهاز</label>
-   <button class="btn grad lg blk">تسجيل الدخول</button><div class="lg-err" id="lgE">${err || ''}</div></form>
-   <div class="foot">© ${y} صدى الوتد</div></div></main></div>`;
+   <button class="btn grad lg blk">تسجيل الدخول</button><div class="lg-err" id="lgE">${err || ''}</div></form></div>
+  <div class="lg-ft">© ${y} صدى الوتد</div></div>`;
   $('#lgF').onsubmit = async e => { e.preventDefault(); const u = $('#lgU').value.trim().toLowerCase(), p = $('#lgP').value, btn = $('#lgF .btn'); if (!u || !p) return;
     btn.disabled = true; btn.textContent = 'جار التحقق…';
     try { await AUTH.setPersistence($('#lgR').checked ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); await AUTH.signInWithEmailAndPassword(emailOf(u), p); }
