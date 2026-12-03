@@ -10,20 +10,20 @@ function presTag(id) { const p = presOf(id), a = attToday(id), duty = a && a.in 
   const geo = p.geo === 'off' ? '<span class="pres geo off">الموقع مطفأ</span>' : p.geo === 'on' && p.s !== 'off' ? '<span class="pres geo on">الموقع مفعل</span>' : '';
   return `<small class="presw">${main}${geo}</small>`; }
 setInterval(() => { if (ME && ME.role !== 'tech' && $('#desk')) onData(); }, 60000);
-const NAV = () => [['dash', 'dash', 'لوحة المتابعة'], ['tickets', 'tk', 'التذاكر'], ['subs', 'users', 'المشتركون'], ['techs', 'users', 'الفنيون'], ['att', 'clock', 'الحضور والدوام'], ['mats', 'box', 'المواد والعهدة'], ['ann', 'bell', 'التبليغات'], ...(isAdmin() ? [['rep', 'rep', 'التقارير الشهرية'], ['set', 'gear', 'الإعدادات']] : [])];
-const TITLES = { dash: 'لوحة المتابعة', tickets: 'التذاكر', techs: 'الفنيون', att: 'الحضور والدوام', rep: 'التقارير الشهرية', set: 'الإعدادات', mats: 'المواد والعهدة', ann: 'التبليغات', subs: 'المشتركون' };
+const NAV = () => [['dash', 'dash', 'لوحة المتابعة'], ['tickets', 'tk', 'التذاكر'], ['subs', 'users', 'المشتركون'], ['work', 'call', 'سجل أعمال الموظفين'], ['techs', 'users', 'الفنيون'], ['att', 'clock', 'الحضور والدوام'], ['mats', 'box', 'المواد والعهدة'], ['ann', 'bell', 'التبليغات'], ...(isAdmin() ? [['rep', 'rep', 'التقارير الشهرية'], ['set', 'gear', 'الإعدادات']] : [])];
+const TITLES = { dash: 'لوحة المتابعة', tickets: 'التذاكر', techs: 'الفنيون', att: 'الحضور والدوام', rep: 'التقارير الشهرية', set: 'الإعدادات', mats: 'المواد والعهدة', ann: 'التبليغات', subs: 'المشتركون', work: 'سجل أعمال الموظفين' };
 function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = DB.alerts.filter(a => a.status === 'pending').length, active = DB.tickets.filter(t => t.status !== 'closed').length;
   $('#root').innerHTML = `<div id="desk" class="${localStorage.getItem('sat_side') === '1' ? 'col' : ''}"><aside class="side"><div class="brand">${logo()}<div class="bt"><b>صدى الوتد</b><small>نظام إدارة الصيانة</small></div><button class="ib side-t" data-act="side" title="طي القائمة">${ic('side')}</button></div>
    <nav class="nav">${NAV().map(([k, i, n]) => `<button data-pg="${k}" class="${PG === k ? 'on' : ''}" title="${n}">${ic(i)}<span>${n}</span>${k === 'tickets' && active ? `<span class="cnt num" style="background:var(--brand)">${active}</span>` : ''}${k === 'att' && pend ? `<span class="cnt num">${pend}</span>` : ''}</button>`).join('')}</nav>
    <div class="me"><span class="av">${esc(initials(ME.name))}</span><div class="jx"><b>${esc(ME.name)}</b><small>${ME.role === 'admin' ? 'مدير النظام' : 'موظف المكتب'}</small></div><button class="ib" data-act="theme" title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button><button class="ib" data-act="logout" title="تسجيل الخروج">${ic('out')}</button></div></aside>
    <div class="main"><header class="top"><button class="ib menu-b" data-act="menu">${ic('menu')}</button><div><h1>${TITLES[PG]}</h1><div class="crumb">${DAYS[new Date().getDay()]}، ${new Date().getDate()} ${MON[new Date().getMonth()]} ${new Date().getFullYear()}</div></div><span class="sp"></span>
     <label class="srchb">${ic('srch')}<input id="gq" placeholder="بحث برقم التذكرة أو اسم المشترك أو الهاتف"></label>
-    <button class="ib bell" data-pg="att" title="التنبيهات">${ic('bell')}${pend ? '<i class="dot"></i>' : ''}</button><button class="btn grad" data-act="newt">${ic('plus')}<span>تذكرة جديدة</span></button></header>
+    <button class="ib bell" data-pg="att" title="التنبيهات">${ic('bell')}${pend ? '<i class="dot"></i>' : ''}</button><button class="btn sec" data-act="call">${ic('call')}<span>تسجيل عمل</span></button><button class="btn grad" data-act="newt">${ic('plus')}<span>تذكرة جديدة</span></button></header>
    <section class="page" id="page"></section></div></div>`;
   $('#gq').onkeydown = e => { if (e.key === 'Enter') { TF.q = e.target.value.trim(); TF.st = 'all'; go('tickets'); } };
   renderPage(); }
 function go(p) { PG = p; $('#desk') && $('#desk').classList.remove('navopen'); $('.scrim') && $('.scrim').remove(); renderDesk(); window.scrollTo(0, 0); }
-function renderPage() { const el = $('#page'); ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, mats: pMats, ann: pAnn, subs: pSubs }[PG] || pDash)(el); }
+function renderPage() { const el = $('#page'); ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, mats: pMats, ann: pAnn, subs: pSubs, work: pWork }[PG] || pDash)(el); }
 
 /* لوحة المتابعة */
 function pDash(el) { const T = DB.tickets, today = dayKey(Date.now()), open = T.filter(t => t.status === 'open'), prog = T.filter(t => t.status === 'prog'), res = T.filter(t => t.status === 'res');
@@ -58,7 +58,7 @@ function pTickets(el) { const all = DB.tickets.slice().sort((a, b) => b.at - a.a
   $('#tfT').onchange = e => { TF.tech = e.target.value; pTickets(el); }; $('#tfQ').oninput = e => { TF.q = e.target.value; clearTimeout(pTickets.t); pTickets.t = setTimeout(() => { pTickets(el); const i = $('#tfQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); }; }
 
 /* فتح تذكرة */
-function newTicket(pre) { let fault = 'fiber', prio = 'normal', PICK = null;
+function newTicket(pre, opt = {}) { let fault = 'fiber', prio = 'normal', PICK = null;
   const m = modal('تذكرة صيانة جديدة', `<div class="fld sp-w"><div class="inp-ic">${ic('srch')}<input class="inp" id="nQ" placeholder="ابحث عن مشترك مسجل بالاسم أو الهاتف أو اليوزر"></div><div class="sp-l"></div></div><div id="nPk"></div>
   <div class="sect">بيانات المشترك</div>
   <div class="grid2"><div class="fld"><label>اسم المشترك <i>*</i></label><input class="inp" id="nN"></div><div class="fld"><label>رقم الهاتف <i>*</i></label><input class="inp num" id="nP" inputmode="tel" placeholder="07xxxxxxxxx" style="text-align:right"></div>
@@ -79,14 +79,14 @@ function newTicket(pre) { let fault = 'fiber', prio = 'normal', PICK = null;
     $('#nPk').innerHTML = `<div class="pk-c">${ic('users')}<div><b>${esc(x.name)}</b><small>${(x.tks || []).length} تذكرة سابقة${x.onu ? ' · ONU ' + esc(x.onu) : ''}</small></div>${x.loc ? `<span class="bdg res">${ic('pin')}موقعه محفوظ وسيصل للفني</span>` : '<span class="bdg closed">بدون موقع محفوظ</span>'}</div>`; chk(); };
   $('#nQ').addEventListener('input', e => subPick(e.target, fill));
   ['#nP', '#nU', '#nS'].forEach(s => $(s).addEventListener('change', () => { if (!PICK) { const x = subOf({ phone: $('#nP').value, user: $('#nU').value, serial: $('#nS').value }); if (x) fill(x); } chk(); }));
-  if (pre) setTimeout(() => fill(pre), 0); $('#nP').addEventListener('input', () => { if ($('#nP').value.replace(/\D/g, '').length >= 11) chk(); });
+  if (pre) setTimeout(() => { if (pre.id) fill(pre); else { $('#nN').value = pre.name || ''; $('#nP').value = pre.phone || ''; chk(); } if (opt.desc) $('#nD').value = opt.desc; }, 0); $('#nP').addEventListener('input', () => { if ($('#nP').value.replace(/\D/g, '').length >= 11) chk(); });
   m.addEventListener('click', e => { const f = e.target.closest('[data-f]'), p = e.target.closest('[data-pr]'); if (f) { fault = f.dataset.f; $$('#nF button').forEach(b => b.classList.toggle('on', b === f)); } if (p) { prio = p.dataset.pr; $$('#nPr button').forEach(b => b.classList.toggle('on', b === p)); }
     if (e.target.closest('[data-ok]')) { const okb = e.target.closest('[data-ok]'); if (okb.disabled) return; const sub = { name: $('#nN').value.trim(), phone: $('#nP').value.trim(), user: $('#nU').value.trim(), serial: $('#nS').value.trim().toUpperCase(), area: $('#nA').value.trim() };
       if (!sub.name || !sub.phone || !sub.area) return toast('أكمل الحقول المطلوبة', 'bad'); const tid = $('#nTech').value || null;
       if (PICK && (norm(PICK.phone) === norm(sub.phone) || (sub.user && norm(PICK.user) === norm(sub.user)))) { sub.sid = PICK.id; if (PICK.loc) sub.loc = PICK.loc; if (PICK.onu) sub.onu = PICK.onu; }
       okb.disabled = true; STORE.nextNo().then(no => {
       const t = { id: uid() + uid(), no, at: Date.now(), by: ME.id, sub, type: $('#nT').value, fault, prio, desc: $('#nD').value.trim(), techId: tid, status: 'open', updates: [{ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: tid ? `تم فتح التذكرة وإسنادها إلى ${U(tid).name}` : 'تم فتح التذكرة' }], rx: null };
-      DB.tickets.push(t); logA(`فتح التذكرة #${t.no}`); save(); m.remove(); toast(`تم فتح التذكرة #${t.no}`, 'ok'); renderDesk(); }).catch(x => { console.warn(x); okb.disabled = false; toast('تعذر فتح التذكرة، تحقق من الاتصال', 'bad'); }); } });
+      DB.tickets.push(t); if (opt.onCreated) opt.onCreated(t); logA(`فتح التذكرة #${t.no}`); save(); m.remove(); toast(`تم فتح التذكرة #${t.no}`, 'ok'); renderDesk(); }).catch(x => { console.warn(x); okb.disabled = false; toast('تعذر فتح التذكرة، تحقق من الاتصال', 'bad'); }); } });
   setTimeout(() => $('#nN').focus(), 50); }
 
 /* تفاصيل التذكرة */
@@ -235,6 +235,8 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-al]'))) { const [id, st] = b.dataset.al.split('|'), a = DB.alerts.find(x => x.id === id); if (a) { a.status = st; a.by = ME.id; logA(`${st === 'absent' ? 'احتساب غياب' : 'تجاوز تنبيه'} ${U(a.tid).name}`); save(); toast(st === 'absent' ? 'احتسب غيابا' : 'تم تجاوز التنبيه'); renderDesk(); } return; }
   if ((b = q('[data-post]'))) return postView(b.dataset.post);
   if ((b = q('[data-annnew]'))) return annSheet();
+  if ((b = q('[data-wkf]'))) { WKF = b.dataset.wkf; return renderDesk(); }
+  if ((b = q('[data-cdone]'))) return callDone(b.dataset.cdone);
   if ((b = q('[data-subbuild]'))) return subBuild();
   if ((b = q('tr[data-sub]'))) return subView(b.dataset.sub);
   if ((b = q('[data-anv]'))) return annDetail(b.dataset.anv);
@@ -251,7 +253,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-uoff]'))) { const u = U(b.dataset.uoff); if (!u.id) return; u.off = !u.off; logA(`${u.off ? 'إيقاف' : 'تفعيل'} حساب ${u.name}`); save(); return renderDesk(); }
   if ((b = q('[data-dded]'))) { if (!(await ask({ title: 'إلغاء الخصم', text: 'ستعود التذاكر المخصومة إلى رصيد الفني.', tone: 'warn', icon: 'alert', ok: 'إلغاء الخصم', cancel: 'رجوع' }))) return; DB.ded = DB.ded.filter(d => d.id !== b.dataset.dded); save(); return renderDesk(); }
   if ((b = q('[data-act]'))) { const a = b.dataset.act;
-    if (a === 'theme') { toggleTheme(); renderDesk(); } if (a === 'logout') logout(); if (a === 'newt') newTicket(); if (a === 'ded') dedSheet(); if (a === 'addtech') techSheet();
+    if (a === 'theme') { toggleTheme(); renderDesk(); } if (a === 'logout') logout(); if (a === 'newt') newTicket(); if (a === 'call') callSheet(); if (a === 'ded') dedSheet(); if (a === 'addtech') techSheet();
     if (a === 'menu') { $('#desk').classList.add('navopen'); const s = document.createElement('div'); s.className = 'scrim'; s.onclick = () => { $('#desk').classList.remove('navopen'); s.remove(); }; document.body.appendChild(s); }
     if (a === 'csv') csv('tickets.csv', [['الرقم', 'التاريخ', 'المشترك', 'الهاتف', 'اليوزر', 'السيريال', 'المنطقة', 'العطل', 'الموضع', 'الأولوية', 'الفني', 'الحالة', 'تاريخ الإغلاق', 'الزيارات'], ...DB.tickets.map(t => [t.no, dfmt(t.at), t.sub.name, t.sub.phone, t.sub.user, t.sub.serial, t.sub.area, t.type, FAULT[t.fault][0], t.prio === 'urgent' ? 'عاجلة' : 'عادية', U(t.techId).name, STATUS[t.status][0], t.closedAt ? dfmt(t.closedAt) : '', t.updates.filter(u => u.kind === 'arr').length])]);
     if (a === 'repcsv') csv(`report-${REPM}.csv`, [['الفني', 'مغلقة', 'زيارات', 'خصم', 'الصافي', 'أيام الحضور', 'تأخير', 'غياب', 'ساعات الدوام', 'ساعات إضافية'], ...techs().map(u => { const s = techStats(u.id, REPM); return [u.name, s.closed, s.visits, s.ded, s.net, s.days, s.late, s.absent, (s.workMin / 60).toFixed(1), (s.extraMin / 60).toFixed(1)]; })]);
@@ -387,7 +389,7 @@ function attRows(mk, tid) { const today = dayKey(Date.now()), [Y, M] = mk.split(
       L.push({ day, u, a, ab, st: ab ? 'غياب' : !a ? 'لم يسجل حضورا' : late ? 'حاضر متأخر' : 'حاضر' }); } });
   return L.sort((x, y) => y.day.localeCompare(x.day) || x.u.name.localeCompare(y.u.name, 'ar')); }
 const plain = s => noH(String(s ?? '')).replace(/[\u2066-\u2069]/g, '');
-function repData(kind, mk) { const [Y, M] = mk.split('-').map(Number), period = `${MON[M - 1]} ${Y}`; if (kind === 'mats') return matsRep(mk);
+function repData(kind, mk) { const [Y, M] = mk.split('-').map(Number), period = `${MON[M - 1]} ${Y}`; if (kind === 'mats') return matsRep(mk); if (kind === 'work') return workRep(mk);
   if (kind === 'tickets') { const T = DB.tickets.filter(t => monthKey(t.at) === mk).sort((a, b) => a.no - b.no);
     return { title: 'سجل التذاكر', period, sum: [['عدد التذاكر', T.length], ['مغلقة', T.filter(t => t.status === 'closed').length], ['نشطة', T.filter(t => t.status !== 'closed').length], ['مكررة', T.filter(t => repeats(t.sub, t.id).length).length]],
       cols: ['الرقم', 'التاريخ', 'المشترك', 'الهاتف', 'المنطقة', 'العطل', 'الفني', 'الحالة', 'مدة الإنجاز', 'المواد'],
@@ -409,7 +411,7 @@ function repView(kind) { REPK = kind || REPK; const months = []; for (let i = 0;
   const m = document.createElement('div'); m.className = 'mdl repm';
   const draw = () => { const d = repData(REPK, REPM); m.querySelector('.rp-body').innerHTML = repPaper(d); m._d = d; };
   m.innerHTML = `<div class="mbox wide rp-box"><div class="mh"><h3>معاينة التقرير</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div>
-    <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب'], ['mats', 'المواد والعهدة']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><select class="inp" id="rpM2">${months.map(k => `<option value="${k}" ${k === REPM ? 'selected' : ''}>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join('')}</select></div>
+    <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب'], ['mats', 'المواد والعهدة'], ['work', 'أعمال الموظفين']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><select class="inp" id="rpM2">${months.map(k => `<option value="${k}" ${k === REPM ? 'selected' : ''}>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join('')}</select></div>
     <div class="rp-body mb"></div>
     <div class="mf"><button class="btn grad" data-pdf>${ic('dl')}تنزيل PDF</button><button class="btn okb" data-xls>${ic('dl')}تنزيل Excel</button><button class="btn sec" data-prt>طباعة</button></div></div>`;
   document.body.appendChild(m); draw();

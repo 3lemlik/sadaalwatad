@@ -723,3 +723,20 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .sp-e{font-size:12.5px;color:var(--mute);padding:6px 4px}
 .pk-c{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,#0253AC 7%,var(--card2));border:1px solid color-mix(in srgb,#0253AC 25%,transparent);margin-bottom:6px}.pk-c>svg{color:#0253AC;width:20px;height:20px}.pk-c>div{flex:1;min-width:0}.pk-c b{display:block;font-size:14px}.pk-c small{font-size:12px;color:var(--mute)}
 @media(max-width:700px){.sb-s{width:100%}.sb-s .inp{width:100%}.sb-g{grid-template-columns:1fr}}
+
+/* سجل أعمال الموظفين */
+.cres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cres button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card2);text-align:right}
+.cres button b{font-size:13.5px}.cres button small{font-size:11.5px;color:var(--mute)}
+.cres button.on{border-color:#0253AC;background:color-mix(in srgb,#0253AC 8%,var(--card))}.cres button.on b{color:#0253AC}
+#cDir button svg{width:15px;height:15px}
+.wk-h{flex-wrap:wrap;gap:10px}.wk-h .chips{display:flex;gap:6px;flex-wrap:wrap}
+.wk-l{display:flex;flex-direction:column}
+.wk-i{padding:12px 18px;border-top:1px solid var(--line);border-right:3px solid transparent}.wk-i.solved{border-right-color:var(--ok)}.wk-i.ticket{border-right-color:#0253AC}.wk-i.follow{border-right-color:var(--warn)}
+.mb .wk-i{border:1px solid var(--line);border-right-width:3px;border-radius:10px;margin-bottom:8px;padding:10px 12px}
+.wk-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wk-ic{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:var(--ok-soft);color:var(--ok)}.wk-ic.out{background:color-mix(in srgb,#0253AC 12%,transparent);color:#0253AC}.wk-ic svg{width:16px;height:16px}.wk-ic.out svg{transform:scaleX(-1)}
+.wk-m b{display:block;font-size:14px}.wk-m small{font-size:12px;color:var(--mute)}
+.wk-i p{font-size:13.5px;color:var(--ink2);line-height:1.8;margin:6px 0 0}
+.wk-a{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+@media(max-width:600px){.cres{grid-template-columns:1fr}.top [data-act="call"] span{display:none}}

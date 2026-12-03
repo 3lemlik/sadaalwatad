@@ -83,6 +83,10 @@ service cloud.firestore {
       allow read, create, update: if staff();
       allow delete: if admin();
     }
+    match /calls/{id} {
+      allow read, create, update: if staff();
+      allow delete: if admin();
+    }
     match /photos/{id} {
       allow read: if active();
       allow create: if active() && request.resource.data.d.size() < 900000;
