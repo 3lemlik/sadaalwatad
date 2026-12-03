@@ -783,3 +783,4 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .tdh{background:var(--bg);border-bottom-color:var(--line)}
 .tdur{font-size:13px;font-weight:700;color:var(--ok);white-space:nowrap}.tdur.run{color:var(--warn);font-weight:600}
 .bdg.reop{background:rgba(227,154,18,.13);color:var(--warn);margin-inline-start:6px;gap:4px}.bdg.reop .ic{width:12px;height:12px}
+.reop{display:inline-block;margin-inline-start:8px;font-size:12px;font-weight:600;color:var(--warn);white-space:nowrap}.reop::before{content:"";display:inline-block;width:1px;height:11px;background:currentColor;opacity:.45;margin-inline-end:8px;vertical-align:-1px}dd>.reop{margin:0}dd>.reop::before{display:none}

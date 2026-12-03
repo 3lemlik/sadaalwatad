@@ -76,7 +76,7 @@ function tHist(t) { let open = true, start = t.at, dur = 0, reop = 0; const clos
   return { dur: Math.max(0, dur), reop, closes }; }
 const tDur = t => tHist(t).dur;
 const timesTxt = n => n === 2 ? 'فتحت مرتين' : n <= 10 ? `فتحت ${n} مرات` : `فتحت ${n} مرة`;
-const reopBdg = t => { const r = tHist(t).reop; return r ? `<span class="bdg reop" title="أعيد فتحها بعد الإغلاق">${timesTxt(r + 1)}</span>` : ''; };
+const reopBdg = t => { const r = tHist(t).reop; return r ? `<span class="reop" title="أعيد فتحها بعد الإغلاق">${timesTxt(r + 1)}</span>` : ''; };
 function repeats(sub, exceptId) { const d = DB.settings.repeatDays * 864e5, k = norm(sub.phone) || norm(sub.user) || norm(sub.serial);
   if (!k) return []; return DB.tickets.filter(t => t.id !== exceptId && Date.now() - t.at < d && [norm(t.sub.phone), norm(t.sub.user), norm(t.sub.serial)].some(x => x && (x === norm(sub.phone) || x === norm(sub.user) || x === norm(sub.serial)))).sort((a, b) => b.at - a.at); }
 const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, '');
