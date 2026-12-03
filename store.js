@@ -2,8 +2,8 @@
    البيانات تبقى بنفس شكل DB في الذاكرة، والحفظ يرسل فقط ما تغير. */
 const DOMAIN = 'sadaalwatad.app';
 const emailOf = u => String(u).trim().toLowerCase() + '@' + DOMAIN;
-const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log'];
-const DELETABLE = ['tickets', 'ded'];
+const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov'];
+const DELETABLE = ['tickets', 'ded', 'mov'];
 const PHC = {};
 let FBA = null, AUTH = null, FS = null;
 
@@ -44,9 +44,10 @@ const STORE = {
       this.listen('alerts', c('alerts').where('at', '>=', now - 100 * D));
       this.listen('ded', c('ded').where('at', '>=', now - 400 * D));
       this.listen('log', c('log').orderBy('at', 'desc').limit(300));
+      this.listen('mov', c('mov'));
       this.unsubs.push(c('presence').onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') delete DB.presence[ch.doc.id]; else DB.presence[ch.doc.id] = ch.doc.data(); }); this.changed(); }, e => this.err(e)));
     } else {
-      ['tickets', 'att', 'alerts', 'ded'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
+      ['tickets', 'att', 'alerts', 'ded', 'mov'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
       this.listen('tickets', c('tickets').where('techId', '==', null), 'pool');
     }
   },
@@ -73,7 +74,7 @@ const STORE = {
   /* إشارة الاتصال: يرسلها تطبيق الفني وهو مفتوح */
   ping(st) { if (!FS || !ME || ME.role !== 'tech') return; FS.doc('presence/' + ME.id).set({ at: Date.now(), st: st || 'on', geo: window.GEO || '?' }).catch(() => { }); },
   /* النسخ الاحتياطي: كل المجموعات كاملة وليس فقط ما هو محمّل في الشاشة */
-  async backup(withPhotos, prog) { const out = { app: 'sadaalwatad', v: 1, at: Date.now(), by: ME.id, data: {} }, cols = ['users', 'tickets', 'att', 'alerts', 'ded', 'log'].concat(withPhotos ? ['photos'] : []);
+  async backup(withPhotos, prog) { const out = { app: 'sadaalwatad', v: 1, at: Date.now(), by: ME.id, data: {} }, cols = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov'].concat(withPhotos ? ['photos'] : []);
     for (const c of cols) { prog && prog(c); const s = await FS.collection(c).get(); out.data[c] = s.docs.map(d => Object.assign(d.data(), { id: d.id })); }
     for (const p of ['settings/main', 'meta/counter']) { const d = await FS.doc(p).get(); if (d.exists) out.data[p] = d.data(); }
     return out; },

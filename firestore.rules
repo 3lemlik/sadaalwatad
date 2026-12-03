@@ -35,7 +35,7 @@ service cloud.firestore {
       allow create: if staff();
       allow update: if staff()
         || (tech() && resource.data.techId == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updates', 'status', 'rx', 'postponed'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updates', 'status', 'rx', 'postponed', 'mats', 'noMats'])
             && request.resource.data.status in ['prog', 'res'])
         || (tech() && resource.data.techId == null && request.resource.data.techId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['techId', 'updates']));
@@ -64,6 +64,11 @@ service cloud.firestore {
     match /presence/{uid} {
       allow read: if staff();
       allow write: if tech() && request.auth.uid == uid;
+    }
+    match /mov/{id} {
+      allow read: if staff() || (tech() && own(resource.data));
+      allow create: if staff() || (tech() && own(request.resource.data) && request.resource.data.kind == 'use');
+      allow update, delete: if admin();
     }
     match /photos/{id} {
       allow read: if active();
