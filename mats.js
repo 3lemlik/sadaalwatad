@@ -50,7 +50,7 @@ function myCustody() { const M = ITEMS(); return `<div class="card card-b cst"><
   <div class="cst-g">${M.map(m => { const b = bal(ME.id, m.id), S = m.dev ? heldSerials(ME.id, m.id) : []; return `<div><small>${esc(m.name)}</small><b class="num ${b < 0 ? 'neg' : ''}">${nf(b)}</b><span>${esc(m.unit)}</span>${S.length ? `<em class="num" dir="ltr">${S.map(esc).join(' · ')}</em>` : ''}</div>`; }).join('')}</div></div>`; }
 
 /* ===== المخزن والتسليم ===== */
-KIND.in = ['وارد', 'closed'];
+KIND.in = ['تعزيز الكمية', 'closed'];
 function stock(id) { let q = 0; DB.mov.forEach(v => { if (v.mat !== id) return; if (v.kind === 'in') q += v.qty; else if (v.kind === 'give') q -= v.qty; else if (v.kind === 'ret') q += v.qty; }); return q; }
 const atTechs = id => techs().reduce((a, u) => a + bal(u.id, id), 0);
 /* تحويل المواد ذات الأطوال إلى بنود مستقلة بنفس المعرفات حتى يبقى السجل مرتبطا */
@@ -63,7 +63,7 @@ function pMats(el) { const M = ITEMS(), T = techs(), L = DB.mov.filter(v => !MVT
   el.innerHTML = `<div class="ph"><div><h2>المواد والعهدة</h2><p>المخزن، وما سلم لكل فني، وما صرفه على التذاكر.</p></div><span class="sp"></span><button class="btn grad" data-mvin>${ic('plus')}إضافة مواد</button><button class="btn okb" data-cart="give">${ic('box')}تسليم لفني</button><button class="btn sec" data-cart="ret">${ic('back')}استرجاع</button></div>
   <div class="wh">${M.map(x => { const st = stock(x.id), at = atTechs(x.id), low = st <= 3; return `<div class="card wh-c ${low ? 'low' : ''}"><div class="wh-h"><b>${esc(x.name)}</b>${x.dev ? '<span class="bdg prog plain">جهاز</span>' : ''}<span class="sp"></span>${isAdmin() ? `<button class="ib sm" data-matedit="${x.id}" title="تعديل">${ic('edit')}</button><button class="ib sm" data-matdel="${x.id}" title="حذف">${ic('trash')}</button>` : ''}</div>
     <div class="wh-n"><b class="num ${st < 0 ? 'neg' : ''}">${nf(st)}</b><span>${esc(x.unit)} بالمخزن</span></div><div class="wh-f"><span>عند الفنيين <b class="num">${nf(at)}</b></span>${low ? `<span class="wh-w">${st <= 0 ? 'نفد من المخزن' : 'قارب على النفاد'}</span>` : ''}</div>
-    <button class="wh-add" data-mvin="${x.id}">${ic('plus')}وارد</button></div>`; }).join('')}${isAdmin() ? `<button class="wh-new" data-mvin="new">${ic('plus')}<span>مادة جديدة</span></button>` : ''}</div>
+    <button class="wh-add" data-mvin="${x.id}">${ic('plus')}تعزيز الكمية</button></div>`; }).join('')}${isAdmin() ? `<button class="wh-new" data-mvin="new">${ic('plus')}<span>مادة جديدة</span></button>` : ''}</div>
   <div class="card" style="margin-top:18px"><div class="card-h"><h3>عهدة الفنيين</h3><small>الرصيد السالب يعني أن الفني صرف أكثر مما استلم</small></div><div class="tw"><table class="tbl"><thead><tr><th>الفني</th>${M.map(m => `<th>${esc(m.name)}</th>`).join('')}<th></th></tr></thead>
    <tbody>${T.map(u => `<tr><td><span class="tech"><span class="av">${esc(initials(u.name))}</span>${esc(u.name)}</span></td>${M.map(m => { const b = bal(u.id, m.id), S = m.dev ? heldSerials(u.id, m.id) : []; return `<td><b class="num ${b < 0 ? 'neg' : ''}">${nf(b)}</b>${S.length ? `<small class="mt-sr num" dir="ltr">${S.map(esc).join(' · ')}</small>` : ''}</td>`; }).join('')}
     <td><button class="btn soft sm" data-cart="give" data-mt="${u.id}">تسليم</button> <button class="btn sec sm" data-cart="ret" data-mt="${u.id}">استرجاع</button></td></tr>`).join('') || `<tr><td colspan="${M.length + 2}" class="empty">لا يوجد فنيون.</td></tr>`}</tbody></table></div></div>
@@ -76,7 +76,7 @@ function pMats(el) { const M = ITEMS(), T = techs(), L = DB.mov.filter(v => !MVT
 
 /* إضافة مواد للمخزن: اسم المادة والعدد، والسيريال اختياري للأجهزة */
 function inSheet(pre) { const M = ITEMS(), px = pre && pre !== 'new' ? MAT(pre) : null;
-  const m = modal('إضافة مواد للمخزن', `<div class="fld"><label>اسم المادة <i>*</i></label><input class="inp" id="inN" list="inL" value="${px ? esc(px.name) : ''}" placeholder="مثال: كيبل 50 متر، ONU"><datalist id="inL">${M.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div>
+  const m = modal('تعزيز كمية المواد', `<div class="fld"><label>اسم المادة <i>*</i></label><input class="inp" id="inN" list="inL" value="${px ? esc(px.name) : ''}" placeholder="مثال: كيبل 50 متر، ONU"><datalist id="inL">${M.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div>
     <div class="grid2"><div class="fld"><label>العدد <i>*</i></label><input class="inp num" id="inQ" type="number" inputmode="numeric" min="1" placeholder="0"></div><div class="fld"><label>الوحدة</label><input class="inp" id="inU" value="${px ? esc(px.unit) : 'قطعة'}"></div></div>
     <label class="mt-none"><input type="checkbox" id="inD" ${px && px.dev ? 'checked' : ''}> جهاز (مثل ONU)</label>
     <div class="fld" id="inSW" style="${px && px.dev ? '' : 'display:none'}"><label>السيريالات (اختياري)</label><textarea class="inp num" id="inS" rows="4" dir="ltr" placeholder="سيريال كل جهاز في سطر"></textarea><small class="hint">إذا كتبتها يمكنك البحث عنها لاحقا ومعرفة أين ركب كل جهاز</small></div>
