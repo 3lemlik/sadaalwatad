@@ -123,10 +123,16 @@ async function matDel(id) { const x = MAT(id); const used = DB.mov.some(v => v.m
   DB.settings.mats = used ? flatMats().map(o => o.id === id ? { ...o, hidden: true } : o) : flatMats().filter(o => o.id !== id); logA(`حذف المادة ${x.name}`); save(); toast('حذفت المادة', 'ok'); renderDesk(); }
 
 /* تقرير المواد */
-function matsRep(mk) { const M = ITEMS(), [Y, Mo] = mk.split('-').map(Number), inM = v => inPer(v.at, mk), P = DB.mov.filter(inM);
-  return { title: 'صرف المواد والعهدة', period: perName(mk), sum: M.slice(0, 2).map(x => [`${x.name} مصروف`, nf(P.filter(v => v.mat === x.id && v.kind === 'use').reduce((a, v) => a + v.qty, 0)) + ' ' + x.unit]).concat([['حركات الشهر', P.length], ['تذاكر بمواد', new Set(P.filter(v => v.kind === 'use').map(v => v.tk)).size]]),
-    cols: ['الفني', ...M.flatMap(x => [`${x.name} مستلم`, `${x.name} مصروف`, `${x.name} الرصيد`])],
-    rows: techs().map(u => [u.name, ...M.flatMap(x => { const q = k => nf(P.filter(v => v.tid === u.id && v.mat === x.id && v.kind === k).reduce((a, v) => a + v.qty, 0)); return [q('give'), q('use'), nf(bal(u.id, x.id))]; })]) }; }
+/* تقرير صرف المواد: الفني، كم صرف، وشنو صرف */
+const matTxt = L => L.filter(([, q]) => q).map(([x, q]) => `${x.name}\u200F: ${nf(q)}`).join('\n') || '—';
+function matsRep(mk) { const M = ITEMS(), P = DB.mov.filter(v => v.kind === 'use' && inPer(v.at, mk)), q = (L, id) => L.filter(v => v.mat === id).reduce((a, v) => a + v.qty, 0);
+  const R = techs().map(u => { const X = P.filter(v => v.tid === u.id); return { u, n: X.reduce((a, v) => a + v.qty, 0), tk: new Set(X.map(v => v.tk)).size, L: M.map(x => [x, q(X, x.id)]) }; }).sort((a, b) => b.n - a.n);
+  return { title: 'صرف المواد', period: perName(mk), sum: [['المصروف', nf(P.reduce((a, v) => a + v.qty, 0))], ['تذاكر بمواد', new Set(P.map(v => v.tk)).size], ...M.map(x => [x.name, q(P, x.id)]).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => [n, nf(v)])],
+    cols: ['الفني', 'عدد المصروف', 'تذاكر', 'المواد المصروفة'], rows: R.map(r => [r.u.name, nf(r.n), r.tk, matTxt(r.L)]) }; }
+/* تقرير العهدة: شنو بعهدة كل فني الآن */
+function custRep() { const M = ITEMS(), R = techs().map(u => { const L = M.map(x => [x, Math.max(0, bal(u.id, x.id))]); return { u, n: L.reduce((a, [, q]) => a + q, 0), L }; }).sort((a, b) => b.n - a.n);
+  return { title: 'عهدة الفنيين', period: `لغاية ${perName(dayKey(Date.now()) + '~' + dayKey(Date.now())).replace('يوم ', '')}`, sum: [['مجموع العهدة', nf(R.reduce((a, r) => a + r.n, 0))], ...M.map(x => [x.name, R.reduce((a, r) => a + Math.max(0, bal(r.u.id, x.id)), 0)]).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => [n, nf(v)])],
+    cols: ['الفني', 'عدد القطع', 'ما بعهدته'], rows: R.map(r => [r.u.name, nf(r.n), matTxt(r.L)]) }; }
 
 /* خانة سيريال لكل جهاز مستخدم (إلزامية على الفني) */
 function snFields(row) { const box = row && row.querySelector('.mt-sn'); if (!box) return; const n = Math.min(20, Math.max(0, parseInt(row.querySelector('.mt-q input').value) || 0)), cur = [...box.querySelectorAll('input')].map(i => i.value);

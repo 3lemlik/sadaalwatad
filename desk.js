@@ -208,10 +208,11 @@ function attDrawer(tid, mk) { const u = U(tid), s = techStats(tid, mk), L = attR
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-dclose]')) return close(); if (e.target.closest('[data-alundo]')) setTimeout(close, 50); });
   document.body.appendChild(d); }
 function pAtt(el) { const today = dayKey(Date.now()), D = SUBD || today, pend = DB.alerts.filter(a => a.status === 'pending');
-  el.innerHTML = `<div class="ph"><div><h2>الحضور والدوام</h2></div><span class="sp"></span><div class="seg">${[['day', 'اليوم'], ['month', 'الشهر']].map(([k, n]) => `<button data-atv="${k}" class="${ATV === k ? 'on' : ''}">${n}</button>`).join('')}</div>${ATV === 'day' ? `<input class="inp num" type="date" id="atD" value="${D}" max="${today}" style="width:auto">` : perPick('atP', ATM)}</div>
+  el.innerHTML = `<div class="ph"><div><h2>الحضور والدوام</h2></div><span class="sp"></span><div class="seg">${[['day', 'اليوم'], ['month', 'الشهر']].map(([k, n]) => `<button data-atv="${k}" class="${ATV === k ? 'on' : ''}">${n}</button>`).join('')}</div>${ATV === 'day' ? `<div class="chips at-q">${[['اليوم', today], ['أمس', dayKey(Date.now() - 864e5)]].map(([n, v]) => `<button class="chip ${D === v ? 'on' : ''}" data-atq="${v}">${n}</button>`).join('')}<button class="chip" data-atq="w7">آخر 7 أيام</button></div><input class="inp num" type="date" id="atD" value="${D}" max="${today}" style="width:auto">` : perPick('atP', ATM)}</div>
   ${pend.length ? `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>تنبيهات خدمة الموقع</h3></div>${pend.sort((a, b) => b.at - a.at).map(alertRow).join('')}</div>` : ''}
   ${ATV === 'day' ? attDay(D) : attMonthTbl(ATM)}`;
   el.querySelectorAll('[data-atv]').forEach(b => b.onclick = () => { ATV = b.dataset.atv; if (ATV === 'month' && SUBD && !isRange(ATM)) ATM = SUBD.slice(0, 7); pAtt(el); });
+  el.querySelectorAll('[data-atq]').forEach(b => b.onclick = () => { const v = b.dataset.atq; if (v === 'w7') { ATV = 'month'; PERC.delete('atP'); ATM = dayKey(Date.now() - 6 * 864e5) + '~' + today; } else SUBD = v === today ? null : v; pAtt(el); });
   const dI = $('#atD'); if (dI) dI.onchange = e => { SUBD = e.target.value || null; pAtt(el); }; perBind(el, 'atP', v => { ATM = v; pAtt(el); });
   el.querySelectorAll('[data-attu]').forEach(r => r.onclick = () => attDrawer(r.dataset.attu, r.dataset.attm)); }
 let SUBD = null;
@@ -415,7 +416,7 @@ function attRows(mk, tid) { const today = dayKey(Date.now()), [s0, e0] = perRang
       L.push({ day, u, a, ab, st: ab ? 'غياب' : !a ? 'لم يسجل حضورا' : late ? 'حاضر متأخر' : 'حاضر' }); } });
   return L.sort((x, y) => y.day.localeCompare(x.day) || x.u.name.localeCompare(y.u.name, 'ar')); }
 const plain = s => noH(String(s ?? '')).replace(/[\u2066-\u2069]/g, '');
-function repData(kind, mk) { const period = perName(mk); if (kind === 'mats') return matsRep(mk); if (kind === 'work') return workRep(mk);
+function repData(kind, mk) { const period = perName(mk); if (kind === 'mats') return matsRep(mk); if (kind === 'cust') return custRep(); if (kind === 'work') return workRep(mk);
   if (kind === 'tickets') { const T = DB.tickets.filter(t => inPer(t.at, mk)).sort((a, b) => a.no - b.no);
     return { title: 'سجل التذاكر', period, sum: [['عدد التذاكر', T.length], ['مغلقة', T.filter(t => t.status === 'closed').length], ['نشطة', T.filter(t => t.status !== 'closed').length], ['مكررة', T.filter(t => repeats(t.sub, t.id).length).length]],
       cols: ['الرقم', 'التاريخ', 'المشترك', 'الهاتف', 'المنطقة', 'العطل', 'الفني', 'الحالة', 'مدة الإنجاز', 'المواد'],
@@ -437,7 +438,7 @@ function repView(kind) { REPK = kind || REPK; REPP = REPM; const td = dayKey(Dat
   const m = document.createElement('div'); m.className = 'mdl repm';
   const draw = () => { const d = repData(REPK, REPP); m.querySelector('.rp-body').innerHTML = repPaper(d); m._d = d; };
   m.innerHTML = `<div class="mbox wide rp-box"><div class="mh"><h3>معاينة التقرير</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div>
-    <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب'], ['mats', 'المواد والعهدة'], ['work', 'أعمال الموظفين']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><span class="rp-per">${perPick('rpVP', REPP)}</span></div>
+    <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب'], ['mats', 'صرف المواد'], ['cust', 'العهدة'], ['work', 'أعمال الموظفين']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><span class="rp-per">${perPick('rpVP', REPP)}</span></div>
     <div class="rp-body mb"></div>
     <div class="mf"><button class="btn grad" data-pdf>${ic('dl')}تنزيل PDF</button><button class="btn okb" data-xls>${ic('dl')}تنزيل Excel</button><button class="btn sec" data-prt>طباعة</button></div></div>`;
   document.body.appendChild(m); draw();
