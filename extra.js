@@ -77,7 +77,7 @@ document.addEventListener('click', e => { const a = e.target.closest('a[href*="m
   mapView(a.dataset.title || 'الموقع على الخريطة', [{ lat: +mm[1], lng: +mm[2], label: a.dataset.label || a.textContent.trim(), kind: a.dataset.kind || 'tech' }]); }, true);
 
 /* خريطة التذكرة: كل المواقع التي أرسلها الفني */
-function ticketMap(t) { const pts = t.updates.filter(u => u.loc).map((u, i) => ({ lat: u.loc.lat, lng: u.loc.lng, acc: u.loc.acc, n: i + 1, kind: u.kind === 'arr' ? 'sub' : 'tech', label: `<b>${esc(u.text)}</b>${esc(U(u.by).name)} · ${dfmt(u.at)}` }));
+function ticketMap(t) { const pts = (t.sub && t.sub.loc ? [{ lat: t.sub.loc.lat, lng: t.sub.loc.lng, acc: t.sub.loc.acc, n: '', kind: 'office', label: `<b>موقع المشترك المحفوظ</b>${esc(t.sub.name)}` }] : []).concat(t.updates.filter(u => u.loc).map((u, i) => ({ lat: u.loc.lat, lng: u.loc.lng, acc: u.loc.acc, n: i + 1, kind: u.kind === 'arr' ? 'sub' : 'tech', label: `<b>${esc(u.text)}</b>${esc(U(u.by).name)} · ${dfmt(u.at)}` })));
   if (!pts.length) return toast('لا توجد مواقع مسجلة لهذه التذكرة بعد'); mapView(`مواقع التذكرة #${t.no}`, pts, { office: false }); }
 
 /* ===== صورة موثقة: الختم بالموقع والوقت على الصورة نفسها ===== */

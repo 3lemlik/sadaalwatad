@@ -91,7 +91,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') r
   if ((b = q('[data-tkf]'))) { TKF = b.dataset.tkf; renderTech(); return; }
   if ((b = q('[data-tt]'))) { TANIM = 'open'; UPD = { photo: null, loc: null }; draft = ''; techTicket(b.dataset.tt); window.scrollTo(0, 0); return; }
   if (e.target.closest('.dlg')) return;
-  if ((b = q('[data-tmapt]'))) { const t = DB.tickets.find(x => x.id === TT); if (t && t.updates.some(u => u.loc)) return ticketMap(t); window.open('https://www.google.com/maps/search/' + encodeURIComponent(t ? t.sub.area : ''), '_blank'); return; }
+  if ((b = q('[data-tmapt]'))) { const t = DB.tickets.find(x => x.id === TT); if (t && (t.updates.some(u => u.loc) || (t.sub && t.sub.loc))) return ticketMap(t); window.open('https://www.google.com/maps/search/' + encodeURIComponent(t ? t.sub.area : ''), '_blank'); return; }
   if (!(b = q('[data-t]'))) return; const a = b.dataset.t, t = DB.tickets.find(x => x.id === TT);
   if ($('#uT')) draft = $('#uT').value;
   if (a === 'theme') { toggleTheme(); return TT ? techTicket(TT) : renderTech(); }

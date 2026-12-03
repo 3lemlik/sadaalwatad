@@ -79,6 +79,10 @@ service cloud.firestore {
             && request.resource.data.reads.diff(resource.data.reads).affectedKeys().hasOnly([request.auth.uid]));
       allow delete: if admin();
     }
+    match /subs/{id} {
+      allow read, create, update: if staff();
+      allow delete: if admin();
+    }
     match /photos/{id} {
       allow read: if active();
       allow create: if active() && request.resource.data.d.size() < 900000;
