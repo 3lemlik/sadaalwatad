@@ -43,7 +43,7 @@ const STORE = {
       this.listen('att', c('att').where('day', '>=', dayKey(now - 100 * D)));
       this.listen('alerts', c('alerts').where('at', '>=', now - 100 * D));
       this.listen('ded', c('ded').where('at', '>=', now - 400 * D));
-      this.listen('log', c('log').orderBy('at', 'desc').limit(300));
+      this.listen('log', c('log').orderBy('at', 'desc').limit(3000));
       this.listen('mov', c('mov'));
       this.listen('subs', c('subs'));
       this.listen('calls', c('calls').where('at', '>=', now - 400 * D));

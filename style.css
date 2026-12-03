@@ -759,3 +759,4 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .pp-tb td{white-space:pre-line}
 .at-q{display:flex;gap:6px}
 .perq{display:flex;gap:6px;flex-wrap:nowrap}.perq .chip{height:36px}
+.lg-h{flex-wrap:wrap;gap:10px}
