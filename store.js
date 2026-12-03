@@ -63,7 +63,7 @@ const STORE = {
   /* الحفظ: يقارن كل عنصر بآخر نسخة معروفة ويرسل المتغير فقط */
   async save() {
     if (!FS || !ME) return; const ops = [];
-    DB.tickets.forEach(t => (t.updates || []).forEach(u => { if (u.photo && u.photo.startsWith('data:')) { const pid = uid() + uid(); PHC[pid] = u.photo; ops.push(['set', 'photos/' + pid, { d: u.photo, tk: t.id, by: ME.id, at: Date.now() }]); u.photo = 'ph:' + pid; } }));
+    DB.tickets.forEach(t => (t.updates || []).forEach(u => { if (u.photo && u.photo.startsWith('data:')) { const pid = uid() + uid(); PHC[pid] = u.photo; u.phb = u.photo.length; ops.push(['set', 'photos/' + pid, { d: u.photo, tk: t.id, by: ME.id, at: Date.now() }]); u.photo = 'ph:' + pid; } }));
     COLS.forEach(col => { const K = this.known[col] || (this.known[col] = {}), seen = {};
       DB[col].forEach(o => { if (!o.id) o.id = uid() + uid(); seen[o.id] = 1; const s = stable(o); if (K[o.id] !== s) { ops.push(['set', col + '/' + o.id, clean(o)]); K[o.id] = s; } });
       if (DELETABLE.includes(col)) Object.keys(K).forEach(id => { if (!seen[id]) { ops.push(['del', col + '/' + id]); delete K[id]; } }); });
@@ -71,6 +71,7 @@ const STORE = {
     for (let i = 0; i < ops.length; i += 400) { const b = FS.batch(); ops.slice(i, i + 400).forEach(([k, p, d]) => k === 'set' ? b.set(FS.doc(p), d) : b.delete(FS.doc(p)));
       try { await b.commit(); } catch (e) { console.warn(e); toast(e.code === 'permission-denied' ? 'لم يحفظ التعديل: لا تملك الصلاحية' : 'تعذر الحفظ، تحقق من الاتصال', 'bad'); } }
   },
+  async delPhotos(ids) { for (let i = 0; i < ids.length; i += 400) { const b = FS.batch(); ids.slice(i, i + 400).forEach(id => { b.delete(FS.doc('photos/' + id)); delete PHC[id]; }); await b.commit(); } },
   async nextNo() { const r = FS.doc('meta/counter'); return FS.runTransaction(async tx => { const s = await tx.get(r), n = (s.exists ? s.data().no : 1000) + 1; tx.set(r, { no: n }); return n; }); },
   /* إنشاء حساب جديد دون تسجيل خروج المدير */
   async createUser(user, pass, profile) {

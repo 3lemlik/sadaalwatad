@@ -108,8 +108,8 @@ function stampLines(loc, info, now) { return [`الفني: ${info.tech}`, `${DAY
   loc ? `\u2066${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}\u2069 · الدقة ${Math.round(loc.acc || 0)} م` : 'جار تحديد الموقع…', `تذكرة #${info.no} · ${info.place}`]; }
 function stampPhoto(file, loc, info) {
   return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image();
-    im.onload = async () => { const s = Math.min(1, 1280 / Math.max(im.width, im.height)), W = Math.round(im.width * s), H = Math.round(im.height * s), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-      x.drawImage(im, 0, 0, W, H); URL.revokeObjectURL(u); await drawStamp(x, W, H, loc, info); res(c.toDataURL('image/jpeg', .72)); };
+    im.onload = async () => { const s = Math.min(1, 1024 / Math.max(im.width, im.height)), W = Math.round(im.width * s), H = Math.round(im.height * s), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+      x.drawImage(im, 0, 0, W, H); URL.revokeObjectURL(u); await drawStamp(x, W, H, loc, info); res(c.toDataURL('image/jpeg', .6)); };
     im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('تعذرت قراءة الصورة')); }; im.src = u; });
 }
 
@@ -134,9 +134,9 @@ function openCam(info) {
       if (e.target.closest('[data-cx]')) return close(null);
       if (e.target.closest('[data-cf]')) { facing = facing === 'environment' ? 'user' : 'environment'; return start(); }
       if (e.target.closest('[data-cs]')) { if (!loc) return toast('انتظر حتى يتحدد موقعك', 'bad'); if (!v.videoWidth) return;
-        const s = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)), W = Math.round(v.videoWidth * s), H = Math.round(v.videoHeight * s), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+        const s = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight)), W = Math.round(v.videoWidth * s), H = Math.round(v.videoHeight * s), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
         if (facing === 'user') { x.translate(W, 0); x.scale(-1, 1); } x.drawImage(v, 0, 0, W, H); x.setTransform(1, 0, 0, 1, 0, 0);
-        d.classList.add('flash'); const shot = { ...loc }; await drawStamp(x, W, H, shot, info); close({ photo: c.toDataURL('image/jpeg', .72), loc: shot }); }
+        d.classList.add('flash'); const shot = { ...loc }; await drawStamp(x, W, H, shot, info); close({ photo: c.toDataURL('image/jpeg', .6), loc: shot }); }
     });
   });
 }

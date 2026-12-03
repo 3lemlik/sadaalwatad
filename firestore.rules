@@ -91,6 +91,7 @@ service cloud.firestore {
       allow read: if active();
       allow create: if active() && request.resource.data.d.size() < 900000;
       allow update: if admin() && request.resource.data.d.size() < 900000;
+      allow delete: if admin();
     }
   }
 }
