@@ -777,3 +777,5 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .ins-s{list-style:none;padding:0;margin:0;width:100%;display:flex;flex-direction:column;gap:10px;text-align:right}.ins-s li{display:flex;align-items:center;gap:12px;background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px}
 .ins-i{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand);flex:none}.ins-c .btn{margin-top:10px}.ins-ok{display:flex;align-items:center;gap:8px;color:var(--ok);font-weight:600}
 .ins-i .ic{stroke-width:2.4}
+.cam-st{top:auto;bottom:calc(112px + env(safe-area-inset-bottom));left:0;right:0;max-width:none;background:linear-gradient(to top,rgba(4,22,52,.7),rgba(4,22,52,0));border:0;border-radius:0;padding:34px 16px 12px;font-size:12.5px;line-height:1.5}
+.cam-l{border-right:3px solid #018DE5;padding-right:10px}.cam-l .b{font-size:14px}

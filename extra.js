@@ -82,30 +82,19 @@ function ticketMap(t) { const pts = (t.sub && t.sub.loc ? [{ lat: t.sub.loc.lat,
 
 /* ===== صورة موثقة: الختم بالموقع والوقت على الصورة نفسها ===== */
 const LOGO_W = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'mark-d.png'; });
-/* يرسم بطاقة الختم أعلى يمين الصورة: الشعار، الفني، الوقت، الإحداثيات */
+/* يرسم الختم أسفل الصورة: شريط متدرج، وخط أزرق، وسطور الشركة والتذكرة والوقت والموقع والفني */
 async function drawStamp(x, W, H, loc, info) {
   try { await document.fonts.load('700 20px Almarai'); } catch (e) { }
-  const lg = await LOGO_W, now = new Date(), f = Math.max(12, Math.round(Math.min(W, H * 1.3) / 44)), pad = Math.round(f * .8), lh = Math.round(f * 1.5), m = Math.round(f * .9);
-  const lines = stampLines(loc, info, now);
-  x.direction = 'rtl'; x.textBaseline = 'top';
-  const fnt = (w, k) => `${w} ${Math.round(f * k)}px Almarai, Dubai, Tahoma, sans-serif`; let tw = 0;
-  x.font = fnt(800, 1.25); const hw = x.measureText('صدى الوتد').width;
-  lines.forEach((t, i) => { x.font = fnt(i ? 400 : 700, 1); tw = Math.max(tw, x.measureText(t).width); });
-  const ls = Math.round(f * 2.6), bw = Math.min(W - m * 2, Math.max(tw, hw + ls + pad * .7) + pad * 2 + 8), hh = ls, bh = pad + hh + Math.round(pad * .7) * 2 + 1 + lh * lines.length + pad * .4;
-  const bx = W - m - bw, by = m, rr = Math.round(f * .7);
-  x.save(); x.beginPath(); x.roundRect ? x.roundRect(bx, by, bw, bh, rr) : x.rect(bx, by, bw, bh); x.fillStyle = 'rgba(4,22,52,.34)'; x.fill(); x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 1; x.stroke(); x.restore();
-  x.fillStyle = '#018DE5'; x.fillRect(bx + bw - 4, by + rr, 4, bh - rr * 2);
-  const R = bx + bw - pad - 4; let y = by + pad;
-  x.save(); x.shadowColor = 'rgba(0,0,0,.75)'; x.shadowBlur = Math.max(3, f * .35); x.shadowOffsetY = 1;
-  if (lg) { const lw = ls, lhh = Math.round(lg.height / lg.width * lw); x.drawImage(lg, R - lw, y + (hh - lhh) / 2, lw, lhh); }
-  x.textAlign = 'right'; const ty = y + (hh - f * 1.25) / 2, tx = R - ls - pad * .7;
-  x.fillStyle = '#fff'; x.font = fnt(800, 1.25); x.fillText('صدى الوتد', tx, ty);
-  y += hh + Math.round(pad * .7); x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,.3)'; x.fillRect(bx + pad, y, bw - pad * 2, 1); y += 1 + Math.round(pad * .7); x.shadowBlur = Math.max(3, f * .35);
-  lines.forEach((t, i) => { x.font = fnt(i ? 400 : 700, 1); x.fillStyle = '#fff'; x.fillText(t, R, y + i * lh, bw - pad * 2); });
+  const now = new Date(), f = Math.max(11, Math.round(Math.min(W, H * 1.3) / 46)), lh = Math.round(f * 1.5), pad = Math.round(f * 1.1), lines = stampLines(loc, info, now);
+  const th = lh * lines.length, band = th + pad * 2 + Math.round(f * 3), g = x.createLinearGradient(0, H - band, 0, H);
+  g.addColorStop(0, 'rgba(4,22,52,0)'); g.addColorStop(.45, 'rgba(4,22,52,.55)'); g.addColorStop(1, 'rgba(4,22,52,.88)'); x.fillStyle = g; x.fillRect(0, H - band, W, band);
+  const top = H - pad - th, R = W - pad - Math.round(f * .7); x.fillStyle = '#018DE5'; x.fillRect(W - pad, top + 2, Math.max(3, Math.round(f * .22)), th - 4);
+  x.direction = 'rtl'; x.textAlign = 'right'; x.textBaseline = 'top'; x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = Math.max(2, f * .25);
+  lines.forEach((t, i) => { x.font = `${i ? 400 : 700} ${Math.round(f * (i ? 1 : 1.12))}px Almarai, Dubai, Tahoma, sans-serif`; x.fillStyle = i ? 'rgba(255,255,255,.9)' : '#fff'; x.fillText(t, R, top + i * lh + (i ? 0 : -Math.round(f * .05)), W - pad * 3); });
   x.restore();
 }
-function stampLines(loc, info, now) { return [`الفني: ${info.tech}`, `${DAYS[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]} ${now.getFullYear()} · ${hm(now).replace(/[\u2066-\u2069]/g, '')}`,
-  loc ? `\u2066${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}\u2069 · الدقة ${Math.round(loc.acc || 0)} م` : 'جار تحديد الموقع…', `تذكرة #${info.no} · ${info.place}`]; }
+function stampLines(loc, info, now) { return [`صدى الوتد · تذكرة #${info.no}`, `${DAYS[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]} ${now.getFullYear()} · ${hm(now).replace(/[⁦-⁩]/g, '')}`,
+  loc ? `الموقع: ⁦${loc.lat.toFixed(6)}, ${loc.lng.toFixed(6)}⁩ (±${Math.round(loc.acc || 0)} م)` : 'الموقع: جار التحديد…', `الفني: ${info.tech} · ${info.place}`]; }
 function stampPhoto(file, loc, info) {
   return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image();
     im.onload = async () => { const s = Math.min(1, 1024 / Math.max(im.width, im.height)), W = Math.round(im.width * s), H = Math.round(im.height * s), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
@@ -119,7 +108,7 @@ function openCam(info) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return rej(new Error('unsupported'));
     let facing = 'environment', stream = null, loc = null, wid = null, tick = null;
     const d = document.createElement('div'); d.className = 'cam';
-    d.innerHTML = `<video playsinline autoplay muted></video><div class="cam-st"><div class="cam-h"><div><b>صدى الوتد</b></div><img src="mark-d.png" alt=""></div><i></i><div class="cam-l"></div></div>
+    d.innerHTML = `<video playsinline autoplay muted></video><div class="cam-st"><div class="cam-l"></div></div>
       <div class="cam-msg">جار تشغيل الكاميرا…</div><div class="cam-bar"><button class="cam-x" data-cx>${ic('x')}</button><button class="cam-sh" data-cs aria-label="التقاط"><span></span></button><button class="cam-x" data-cf>${ic('swap')}</button></div>`;
     document.body.appendChild(d); const v = d.querySelector('video'), L = d.querySelector('.cam-l'), msg = d.querySelector('.cam-msg');
     const draw = () => { L.innerHTML = stampLines(loc, info, new Date()).map((t, i) => `<div class="${i ? '' : 'b'}">${esc(t)}</div>`).join(''); };
