@@ -39,6 +39,8 @@ function perRange(k) { const p = s => s.split('-').map(Number); if (!isRange(k))
 const inPer = (ts, k) => { if (!ts) return false; if (!isRange(k)) return monthKey(ts) === k; const [s, e] = perRange(k); return ts >= s && ts < e; };
 const perDayIn = (day, k) => isRange(k) ? day >= k.slice(0, 10) && day <= k.slice(11) : day.slice(0, 7) === k;
 function perName(k) { if (!isRange(k)) { const [Y, M] = k.split('-').map(Number); return `${MON[M - 1]} ${Y}`; } const f = s => `${+s.slice(8)}/${+s.slice(5, 7)}/${s.slice(0, 4)}`; return k.slice(0, 10) === k.slice(11) ? `يوم ${f(k.slice(0, 10))}` : `من ${f(k.slice(0, 10))} إلى ${f(k.slice(11))}`; }
+/* أيام الدوام المكافئة = ساعات العمل ÷ ساعات الشفت */
+const dayEq = s => { const v = s.shiftMin > 0 ? s.workMin / s.shiftMin : 0; return v ? String(Math.round(v * 10) / 10) : '0'; };
 function techStats(tid, mk = monthKey(Date.now())) {
   const T = DB.tickets.filter(t => t.techId === tid), inM = t => inPer(t.at, mk);
   const closed = T.filter(t => t.status === 'closed' && !t.noCount && inPer(t.closedAt, mk)).length;
