@@ -164,16 +164,9 @@ function renderPageOrDesk() { renderDesk(); }
 
 /* ===== تسجيل الدخول ===== */
 function renderLogin(err) { clearOverlays(); const y = new Date().getFullYear(); $('#root').innerHTML = `<div id="login">
-  <aside class="lg-side"><div class="lg-brand"><img src="mark-d.png" alt=""><div><b>صدى الوتد</b></div></div>
-   <div class="lg-copy"><h2>كل تذكرة موثقة،<br>وكل فني في مكانه الصحيح.</h2><p>متابعة الأعطال من لحظة البلاغ حتى التأكد من حلها، مع حضور مرتبط بموقع المكتب وتقارير شهرية جاهزة.</p></div>
-   <div class="lg-mock" aria-hidden="true">
-    <div class="mk mk1"><div class="mk-h"><span class="num">#1024</span><span class="mk-b ok">تم الحل</span></div><b>انقطاع الخدمة</b><small>حي العسكري · الكيبل الضوئي</small><div class="mk-sig"><span class="num">-19.7</span> dBm <i></i></div></div>
-    <div class="mk mk2"><span class="mk-ic">${ic('fp')}</span><div><b>تسجيل الحضور</b><small>ضمن نطاق المكتب · <span class="num">08:57</span></small></div><span class="mk-ck">${ic('ck')}</span></div>
-    <div class="mk mk3"><small>إنجاز الشهر</small><div class="mk-bars"><i style="height:46%"></i><i style="height:72%"></i><i style="height:58%"></i><i style="height:90%"></i><i style="height:64%"></i><i style="height:80%"></i></div></div>
-   </div>
-   <div class="lg-foot">© ${y} صدى الوتد. جميع الحقوق محفوظة.</div></aside>
+  <aside class="lg-art" aria-hidden="true"><svg viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice"><g fill="none" stroke-linecap="round"><path d="M-40 560 C 140 470 260 640 640 360" class="l1"/><path d="M-40 610 C 170 530 300 700 640 430" class="l2"/><path d="M-40 500 C 110 410 330 560 640 250" class="l2"/><path d="M-40 660 C 200 600 330 750 640 520" class="l3"/><path d="M-40 450 C 90 360 360 480 640 150" class="l3"/></g><g class="dots"><circle cx="455" cy="356" r="4"/><circle cx="182" cy="520" r="3"/><circle cx="560" cy="246" r="3"/><circle cx="300" cy="640" r="2.5"/></g></svg><img src="mark.png" class="lg-wm logo-l" alt=""><img src="mark-d.png" class="lg-wm logo-d" alt=""></aside>
   <main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
-   <div class="lg-box"><div class="lgo">${logo()}<b class="lgo-n">صدى الوتد</b></div><h1>مرحبا بعودتك</h1><p>سجل الدخول للوصول إلى لوحة الصيانة</p>
+   <div class="lg-box"><div class="lg-bn">${logo()}<b>صدى الوتد</b></div><h1>تسجيل الدخول</h1><p>أدخل اسم المستخدم وكلمة المرور</p>
    <form class="lg-form" id="lgF" autocomplete="on"><div class="fld"><label>اسم المستخدم</label><div class="inp-ic">${ic('user')}<input class="inp" id="lgU" autocomplete="username" autocapitalize="off" dir="auto" placeholder="أدخل اسم المستخدم"></div></div>
    <div class="fld"><label>كلمة المرور</label><div class="inp-ic">${ic('lock')}<input class="inp" id="lgP" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" class="eye" data-eye title="إظهار كلمة المرور">${ic('eye')}</button></div></div>
    <label class="rem"><input type="checkbox" id="lgR" checked> تذكرني على هذا الجهاز</label>

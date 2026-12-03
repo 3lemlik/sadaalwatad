@@ -1,0 +1,140 @@
+/* ===== المواد والعهدة =====
+   حركات المواد في مجموعة mov: تسليم (give) واسترجاع (ret) من المكتب، وصرف (use) من الفني على التذكرة.
+   رصيد الفني = المسلم - المسترجع - المصروف. الأجهزة تحسب بالعدد، والسيريال اختياري يسجله المكتب. */
+const DEF_MATS = [{ id: 'cable', name: 'كيبل', unit: 'قطعة', dev: false, sizes: [40, 50, 100] }, { id: 'onu', name: 'ONU', unit: 'جهاز', dev: true }];
+const ALLMATS = () => (DB.settings.mats && DB.settings.mats.length ? DB.settings.mats : DEF_MATS);
+const MATS = () => ALLMATS().filter(m => !m.hidden);
+/* المادة ذات الأطوال (مثل الكيبل) تتحول إلى بنود: كيبل 40 متر، كيبل 50 متر... وكل بند يُعد بالقطعة */
+const itemsOf = L => L.flatMap(m => m.sizes && m.sizes.length && !m.dev ? m.sizes.map(z => ({ id: m.id + ':' + z, name: `${m.name} ${z} متر`, unit: 'قطعة', dev: false, parent: m.id, size: z })) : [m]);
+const ITEMS = () => itemsOf(MATS());
+const MAT = id => { const A = ALLMATS(), f = itemsOf(A).find(m => m.id === id) || A.find(m => m.id === id); if (f) return f; const [p, z] = String(id).split(':'), par = A.find(m => m.id === p); return par && z ? { id, name: `${par.name} ${z} متر`, unit: 'قطعة', dev: false } : (OLD_MATS[id] || { id, name: id, unit: '', dev: false }); };
+const OLD_MATS = { cable: { id: 'cable', name: 'كيبل', unit: 'متر', dev: false } };
+const nf = n => (Math.round(n * 100) / 100).toString();
+function bal(tid, mid) { let q = 0; DB.mov.forEach(v => { if (v.tid !== tid || v.mat !== mid) return; q += v.kind === 'give' ? v.qty : -v.qty; }); return q; }
+function heldSerials(tid, mid) { const S = new Set(); DB.mov.filter(v => v.tid === tid && v.mat === mid).sort((a, b) => a.at - b.at).forEach(v => (v.serials || []).forEach(s => v.kind === 'give' ? S.add(s) : S.delete(s))); return [...S]; }
+function serialFind(q) { q = q.trim().toUpperCase(); if (!q) return []; return DB.mov.filter(v => (v.serials || []).some(s => s.toUpperCase().includes(q))).sort((a, b) => b.at - a.at); }
+const KIND = { give: ['تسليم', 'res'], ret: ['استرجاع', 'prog'], use: ['صرف', 'open'] };
+
+/* نافذة المواد عند حل التذكرة (الفني) */
+function matsSheet(t) {
+  return new Promise(res => { const M = ITEMS(), d = document.createElement('div'); d.className = 'dlg';
+    d.innerHTML = `<div class="dlg-b mt-b"><span class="dlg-i brand">${ic('box')}</span><h3>المواد المستخدمة</h3><p>سجل عدد ما صرفته في هذه التذكرة، وسيخصم من عهدتك.</p>
+      <div class="mt-l">${M.map(m => { const held = m.dev ? heldSerials(ME.id, m.id) : [], b = bal(ME.id, m.id);
+        return `<div class="mt-i" data-m="${m.id}"><div class="mt-h"><b>${esc(m.name)}</b><small>بعهدتك: <span class="num ${b < 0 ? 'neg' : ''}">${nf(b)}</span> ${esc(m.unit)}</small></div>
+        ${`<div class="mt-q"><button type="button" class="ib" data-q="-1">${ic('minus')}</button><input class="inp num" type="number" inputmode="decimal" min="0" step="1" value="" placeholder="0"><button type="button" class="ib" data-q="1">${ic('plus')}</button><span>${esc(m.unit)}</span></div>${m.dev ? '<div class="mt-sn"></div>' : ''}`}</div>`; }).join('')}</div>
+      <label class="mt-none"><input type="checkbox" id="mtN"> لم تستخدم أي مواد في هذه التذكرة</label><small class="dlg-e"></small>
+      <div class="dlg-a"><button class="btn okb" data-dok>${ic('ck')}تأكيد الحل</button><button class="btn sec" data-dno>إلغاء</button></div></div>`;
+    const done = v => { d.remove(); res(v); };
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-dno]')) return done(false);
+      const qb = e.target.closest('[data-q]'); if (qb) { const i = qb.parentElement.querySelector('input'); i.value = Math.max(0, (+i.value || 0) + +qb.dataset.q); snFields(i.closest('.mt-i')); return; }
+      if (!e.target.closest('[data-dok]')) return;
+      const none = d.querySelector('#mtN').checked, out = []; let bad = '';
+      d.querySelectorAll('.mt-i').forEach(row => { const m = MAT(row.dataset.m);
+        const q = parseFloat(row.querySelector('.mt-q input').value); if (!(q > 0)) return;
+        if (m.dev) { const S = [...row.querySelectorAll('.mt-sn input')].map(i => i.value.trim().toUpperCase()); if (S.some(x => !x)) { bad = `اكتب سيريال كل جهاز ${m.name} مستخدم`; return; } if (new Set(S).size !== S.length) { bad = 'يوجد سيريال مكرر'; return; } out.push({ mat: m.id, qty: S.length, serials: S }); }
+        else out.push({ mat: m.id, qty: q }); });
+      if (bad && !none) { d.querySelector('.dlg-e').textContent = bad; return; }
+      if (!none && !out.length) { d.querySelector('.dlg-e').textContent = 'سجل المواد المستخدمة أو أشر أنه لم تستخدم مواد'; return; }
+      if (none && out.length) { d.querySelector('.dlg-e').textContent = 'ألغ التأشير أو احذف الكميات'; return; }
+      done({ none, mats: out }); });
+    d.querySelector('#mtN').onchange = e => d.querySelectorAll('.mt-l input').forEach(i => i.disabled = e.target.checked);
+    d.addEventListener('input', e => { if (e.target.closest('.mt-q')) snFields(e.target.closest('.mt-i')); });
+    document.body.appendChild(d); });
+}
+function applyUse(t, r) { t.mats = r.mats; t.noMats = r.none; r.mats.forEach(x => DB.mov.push({ id: uid() + uid(), at: Date.now(), by: ME.id, tid: ME.id, kind: 'use', mat: x.mat, qty: x.qty, serials: x.serials || [], tk: t.id, tno: t.no })); }
+const matsLine = t => t.noMats ? 'لم تستخدم مواد' : (t.mats || []).map(x => `${MAT(x.mat).name} ${nf(x.qty)} ${MAT(x.mat).unit}${x.serials && x.serials.length ? ' (' + x.serials.join('، ') + ')' : ''}`).join(' · ');
+function matsBlock(t) { if (!t.mats && !t.noMats) return ''; return `<div class="sect">المواد المصروفة</div><div class="mt-tk">${t.noMats ? '<span class="hint">لم تستخدم مواد في هذه التذكرة</span>' : t.mats.map(x => `<div><b>${esc(MAT(x.mat).name)}</b><span class="num">${nf(x.qty)} ${esc(MAT(x.mat).unit)}</span>${x.serials && x.serials.length ? `<small class="num" dir="ltr">${x.serials.map(esc).join(' · ')}</small>` : ''}</div>`).join('')}</div>`; }
+
+/* عهدة الفني في تطبيقه */
+function myCustody() { const M = ITEMS(); return `<div class="card card-b cst"><div class="spd-h"><span class="spd-ic">${ic('box')}</span><div><b>عهدتي</b><small>المواد الموجودة بذمتك الآن</small></div></div>
+  <div class="cst-g">${M.map(m => { const b = bal(ME.id, m.id), S = m.dev ? heldSerials(ME.id, m.id) : []; return `<div><small>${esc(m.name)}</small><b class="num ${b < 0 ? 'neg' : ''}">${nf(b)}</b><span>${esc(m.unit)}</span>${S.length ? `<em class="num" dir="ltr">${S.map(esc).join(' · ')}</em>` : ''}</div>`; }).join('')}</div></div>`; }
+
+/* ===== المخزن والتسليم ===== */
+KIND.in = ['تعزيز الكمية', 'closed'];
+function stock(id) { let q = 0; DB.mov.forEach(v => { if (v.mat !== id) return; if (v.kind === 'in') q += v.qty; else if (v.kind === 'give') q -= v.qty; else if (v.kind === 'ret') q += v.qty; }); return q; }
+const atTechs = id => techs().reduce((a, u) => a + bal(u.id, id), 0);
+/* تحويل المواد ذات الأطوال إلى بنود مستقلة بنفس المعرفات حتى يبقى السجل مرتبطا */
+const flatMats = () => itemsOf(ALLMATS()).map(({ parent, size, sizes, ...o }) => ({ ...o, hidden: !!(o.hidden || (parent && ALLMATS().find(m => m.id === parent || false) || {}).hidden) }));
+const isDevName = n => /onu|ont|راوتر|router/i.test(n);
+
+/* صفحة المواد والعهدة (المكتب) */
+let MVT = '', SERQ = '';
+let MVP = '';
+function pMats(el) { const M = ITEMS(), T = techs(), L = DB.mov.filter(v => (!MVT || v.tid === MVT || (v.kind === 'in' && !MVT)) && inPer(v.at, MVP)).sort((a, b) => b.at - a.at).slice(0, 150), F = serialFind(SERQ);
+  el.innerHTML = `<div class="ph"><div><h2>المواد والعهدة</h2></div><span class="sp"></span><button class="btn grad" data-mvin>${ic('plus')}إضافة مواد</button><button class="btn okb" data-cart="give">${ic('box')}تسليم لفني</button><button class="btn sec" data-cart="ret">${ic('back')}استرجاع</button></div>
+  <div class="wh">${M.map(x => { const st = stock(x.id), at = atTechs(x.id), low = st <= 3; return `<div class="card wh-c ${low ? 'low' : ''}"><div class="wh-h"><b>${esc(x.name)}</b>${x.dev ? '<span class="bdg prog plain">جهاز</span>' : ''}<span class="sp"></span>${can('mats') ? `<button class="ib sm" data-matedit="${x.id}" title="تعديل">${ic('edit')}</button><button class="ib sm" data-matdel="${x.id}" title="حذف">${ic('trash')}</button>` : ''}</div>
+    <div class="wh-n"><b class="num ${st < 0 ? 'neg' : ''}">${nf(st)}</b><span>${esc(x.unit)} بالمخزن</span></div><div class="wh-f"><span>عند الفنيين <b class="num">${nf(at)}</b></span>${low ? `<span class="wh-w">${st <= 0 ? 'نفد من المخزن' : 'قارب على النفاد'}</span>` : ''}</div>
+    <button class="wh-add" data-mvin="${x.id}">${ic('plus')}تعزيز الكمية</button></div>`; }).join('')}${can('mats') ? `<button class="wh-new" data-mvin="new">${ic('plus')}<span>مادة جديدة</span></button>` : ''}</div>
+  <div class="card" style="margin-top:18px"><div class="card-h"><h3>عهدة الفنيين</h3></div><div class="tw"><table class="tbl"><thead><tr><th>الفني</th>${M.map(m => `<th>${esc(m.name)}</th>`).join('')}<th></th></tr></thead>
+   <tbody>${T.map(u => `<tr><td><span class="tech"><span class="av">${esc(initials(u.name))}</span>${esc(u.name)}</span></td>${M.map(m => { const b = bal(u.id, m.id), S = m.dev ? heldSerials(u.id, m.id) : []; return `<td><b class="num ${b < 0 ? 'neg' : ''}">${nf(b)}</b>${S.length ? `<small class="mt-sr num" dir="ltr">${S.map(esc).join(' · ')}</small>` : ''}</td>`; }).join('')}
+    <td><button class="btn soft sm" data-cart="give" data-mt="${u.id}">تسليم</button> <button class="btn sec sm" data-cart="ret" data-mt="${u.id}">استرجاع</button></td></tr>`).join('') || `<tr><td colspan="${M.length + 2}" class="empty">لا يوجد فنيون.</td></tr>`}</tbody></table></div></div>
+  <div class="cols" style="margin-top:18px"><div class="card"><div class="card-h mv-h"><h3>سجل الحركات</h3><span class="sp"></span>${perPick('mvP', MVP, true)}<select class="inp" id="mvT" style="width:auto;height:38px"><option value="">الكل</option>${T.map(u => `<option value="${u.id}" ${MVT === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select></div>
+    ${L.length ? `<div class="tw"><table class="tbl"><thead><tr><th>الوقت</th><th>الحركة</th><th>الفني</th><th>المادة</th><th>الكمية</th><th>التفاصيل</th><th></th></tr></thead><tbody>${L.map(v => `<tr><td>${dfmt(v.at)}</td><td><span class="bdg ${KIND[v.kind][1]}">${KIND[v.kind][0]}</span></td><td>${v.tid ? esc(U(v.tid).name) : '<span class="hint">المخزن</span>'}</td><td>${esc(MAT(v.mat).name)}</td><td class="num">${nf(v.qty)} ${esc(MAT(v.mat).unit)}</td><td>${v.tk ? `<button class="av-tk num" data-tk="${v.tk}">#${v.tno || ''}</button>` : ''}${v.serials && v.serials.length ? ` <small class="num" dir="ltr">${v.serials.map(esc).join(' · ')}</small>` : ''}${v.note ? ` <small>${esc(v.note)}</small>` : ''}</td><td>${can('mats') && v.kind !== 'use' ? `<button class="ib sm" data-mvdel="${v.id}" title="حذف الحركة">${ic('trash')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">لا توجد حركات بعد.</div>'}</div>
+   <div class="card"><div class="card-h"><h3>البحث بالسيريال</h3></div><div class="card-b"><input class="inp num" id="srQ" dir="ltr" placeholder="اكتب سيريال الجهاز" value="${esc(SERQ)}">
+    <div class="sr-r">${SERQ ? (F.length ? F.map(v => `<div class="sr-i"><span class="bdg ${KIND[v.kind][1]}">${KIND[v.kind][0]}</span><div><b>${v.kind === 'use' ? `ركب ${v.tno ? 'في التذكرة #' + v.tno : ''}${(DB.tickets.find(t => t.id === v.tk) || {}).sub ? ' عند ' + esc(DB.tickets.find(t => t.id === v.tk).sub.name) : ''}` : v.kind === 'in' ? 'دخل المخزن' : v.kind === 'give' ? 'سلم إلى ' + esc(U(v.tid).name) : 'استرجع من ' + esc(U(v.tid).name)}</b><small>${v.kind === 'use' ? esc(U(v.tid).name) + ' · ' : ''}${dfmt(v.at)}</small></div>${v.tk ? `<button class="btn sec sm" data-tk="${v.tk}">فتح</button>` : ''}</div>`).join('') : '<p class="hint">لا يوجد جهاز بهذا السيريال.</p>') : ''}</div></div></div></div>`;
+  $('#mvT').onchange = e => { MVT = e.target.value; pMats(el); }; perBind(el, 'mvP', v => { MVP = v; pMats(el); });
+  $('#srQ').oninput = e => { SERQ = e.target.value; const p = e.target.selectionStart; pMats(el); const q = $('#srQ'); q.focus(); q.setSelectionRange(p, p); }; }
+
+/* إضافة مواد للمخزن: اسم المادة والعدد، والسيريال اختياري للأجهزة */
+function inSheet(pre) { const M = ITEMS(), px = pre && pre !== 'new' ? MAT(pre) : null;
+  const m = modal('تعزيز كمية المواد', `<div class="fld"><label>اسم المادة <i>*</i></label><input class="inp" id="inN" list="inL" value="${px ? esc(px.name) : ''}" placeholder="مثال: كيبل 50 متر، ONU"><datalist id="inL">${M.map(x => `<option value="${esc(x.name)}">`).join('')}</datalist></div>
+    <div class="grid2"><div class="fld"><label>العدد <i>*</i></label><input class="inp num" id="inQ" type="number" inputmode="numeric" min="1" placeholder="0"></div><div class="fld"><label>الوحدة</label><input class="inp" id="inU" value="${px ? esc(px.unit) : 'قطعة'}"></div></div>
+    <label class="mt-none"><input type="checkbox" id="inD" ${px && px.dev ? 'checked' : ''}> جهاز (مثل ONU)</label>
+    <div class="fld" id="inSW" style="${px && px.dev ? '' : 'display:none'}"><label>السيريالات (اختياري)</label><textarea class="inp num" id="inS" rows="4" dir="ltr" placeholder="سيريال كل جهاز في سطر"></textarea><small class="hint">إذا كتبتها يمكنك البحث عنها لاحقا ومعرفة أين ركب كل جهاز</small></div>
+    <div class="fld"><label>ملاحظة</label><input class="inp" id="inNt" placeholder="مثال: وجبة من المورد"></div>`, `<button class="btn grad" data-ok>${ic('plus')}إضافة للمخزن</button><button class="btn sec" data-close>إلغاء</button>`);
+  const sync = () => { const n = $('#inN').value.trim(), ex = M.find(x => x.name.trim() === n); if (ex) { $('#inU').value = ex.unit; $('#inD').checked = !!ex.dev; $('#inU').disabled = $('#inD').disabled = true; } else { $('#inU').disabled = $('#inD').disabled = false; if (isDevName(n)) $('#inD').checked = true; } $('#inSW').style.display = $('#inD').checked ? '' : 'none'; };
+  $('#inN').oninput = sync; $('#inD').onchange = sync; sync();
+  m.querySelector('[data-ok]').onclick = () => { const n = $('#inN').value.trim(), S = $('#inS').value.split(/[\n,]+/).map(x => x.trim().toUpperCase()).filter(Boolean); let q = parseFloat($('#inQ').value) || 0; if ($('#inD').checked && S.length > q) q = S.length;
+    if (!n) return toast('اكتب اسم المادة', 'bad'); if (!(q > 0)) return toast('اكتب العدد', 'bad');
+    let x = M.find(o => o.name.trim() === n);
+    if (!x) { if (!can('mats')) return toast('إضافة مادة جديدة للمدير فقط، اختر من المواد الموجودة', 'bad'); x = { id: 'm' + uid() + uid(), name: n, unit: $('#inU').value.trim() || 'قطعة', dev: $('#inD').checked }; DB.settings.mats = flatMats().concat(x); }
+    DB.mov.push({ id: uid() + uid(), at: Date.now(), by: ME.id, kind: 'in', mat: x.id, qty: q, serials: x.dev ? S : [], note: $('#inNt').value.trim() });
+    logA(`إضافة ${nf(q)} ${x.unit} ${x.name} للمخزن`); save(); m.remove(); toast(`أضيف ${nf(q)} ${x.name} للمخزن`, 'ok'); renderDesk(); }; }
+
+/* التسليم والاسترجاع بمربعات المواد */
+function cartSheet(kind, tid) { const isG = kind === 'give', T = techs(), C = {}; let U0 = tid || '';
+  const m = modal(isG ? 'تسليم مواد لفني' : 'استرجاع مواد من فني', `<div class="fld"><label>الفني</label><div class="ct-u">${T.map(u => `<button type="button" class="ct-t ${u.id === U0 ? 'on' : ''}" data-ctu="${u.id}"><span class="av">${esc(initials(u.name))}</span>${esc(u.name)}</button>`).join('') || '<span class="hint">لا يوجد فنيون</span>'}</div></div>
+    <div class="fld"><label>${isG ? 'اضغط على المادة لإضافتها' : 'اضغط على المادة المسترجعة'}</label><div class="ct-g" id="ctG"></div></div>
+    <div class="fld"><label>ملاحظة</label><input class="inp" id="ctN" placeholder="اختياري"></div>`, `<div class="ct-sum" id="ctS"></div><button class="btn grad" data-ok>${isG ? 'تسليم' : 'استرجاع'}</button>`);
+  const avail = x => isG ? stock(x.id) : (U0 ? bal(U0, x.id) : 0);
+  const draw = () => { $('#ctG').innerHTML = ITEMS().map(x => { const q = C[x.id] ? C[x.id].q : 0, a = avail(x); return `<div class="ct-c ${q ? 'on' : ''}" data-ctc="${x.id}"><div class="ct-h"><b>${esc(x.name)}</b><small>${isG ? 'بالمخزن' : 'بعهدته'} <span class="num">${nf(a)}</span></small></div>
+      ${q ? `<div class="ct-q"><button type="button" class="ib sm" data-cq="-1">${ic('minus')}</button><input class="inp num" type="number" min="0" value="${q}" data-cqi><button type="button" class="ib sm" data-cq="1">${ic('plus')}</button></div>${x.dev ? `<details class="mv-sr" ${C[x.id].s ? 'open' : ''}><summary>السيريالات (اختياري)</summary><textarea class="inp num" rows="2" dir="ltr" data-cs placeholder="سيريال كل جهاز في سطر">${esc(C[x.id].s || '')}</textarea></details>` : ''}` : `<span class="ct-p">${ic('plus')}</span>`}</div>`; }).join('');
+    const items = Object.entries(C).filter(([, v]) => v.q > 0), nm = U0 ? U(U0).name : '';
+    $('#ctS').innerHTML = items.length ? `${items.map(([k, v]) => `<span><b class="num">${nf(v.q)}</b> ${esc(MAT(k).name)}</span>`).join('')}${nm ? `<em>${isG ? 'إلى' : 'من'} ${esc(nm)}</em>` : ''}` : '<span class="hint">لم تختر مواد بعد</span>'; };
+  draw();
+  m.addEventListener('click', e => { const u = e.target.closest('[data-ctu]'); if (u) { U0 = u.dataset.ctu; m.querySelectorAll('[data-ctu]').forEach(b => b.classList.toggle('on', b === u)); return draw(); }
+    const c = e.target.closest('[data-ctc]'); if (!c) return; const id = c.dataset.ctc, qb = e.target.closest('[data-cq]');
+    if (qb) { C[id].q = Math.max(0, C[id].q + +qb.dataset.cq); if (!C[id].q) delete C[id]; return draw(); }
+    if (e.target.closest('input,textarea,details,summary')) return; if (!C[id]) { C[id] = { q: 1 }; draw(); } });
+  m.addEventListener('input', e => { const c = e.target.closest('[data-ctc]'); if (!c) return; const id = c.dataset.ctc; if (e.target.matches('[data-cqi]')) { C[id].q = Math.max(0, parseFloat(e.target.value) || 0); const s = $('#ctS'); const items = Object.entries(C).filter(([, v]) => v.q > 0); s.innerHTML = items.map(([k, v]) => `<span><b class="num">${nf(v.q)}</b> ${esc(MAT(k).name)}</span>`).join(''); } if (e.target.matches('[data-cs]')) C[id].s = e.target.value; });
+  m.querySelector('[data-ok]').onclick = () => { if (!U0) return toast('اختر الفني', 'bad'); const items = Object.entries(C).filter(([, v]) => v.q > 0); if (!items.length) return toast('اختر مادة واحدة على الأقل', 'bad');
+    const note = $('#ctN').value.trim(); items.forEach(([k, v]) => { const S = (v.s || '').split(/[\n,]+/).map(x => x.trim().toUpperCase()).filter(Boolean); DB.mov.push({ id: uid() + uid(), at: Date.now(), by: ME.id, tid: U0, kind, mat: k, qty: Math.max(v.q, S.length), serials: S, note }); });
+    logA(`${isG ? 'تسليم' : 'استرجاع'} مواد ${isG ? 'إلى' : 'من'} ${U(U0).name}: ${items.map(([k, v]) => MAT(k).name + ' ' + nf(v.q)).join('، ')}`); save(); m.remove(); toast(isG ? `سلمت المواد إلى ${U(U0).name}` : 'سجل الاسترجاع', 'ok'); renderDesk(); }; }
+const movSheet = cartSheet;
+function matsCard() { return ''; }
+
+/* تعديل وحذف مادة (المدير) */
+function matSheet(x) { if (!x) return inSheet('new');
+  const m = modal('تعديل مادة', `<div class="grid2"><div class="fld"><label>اسم المادة <i>*</i></label><input class="inp" id="maN" value="${esc(x.name)}"></div><div class="fld"><label>الوحدة <i>*</i></label><input class="inp" id="maU" value="${esc(x.unit)}"></div></div>
+    <label class="mt-none"><input type="checkbox" id="maD" ${x.dev ? 'checked' : ''}> جهاز (مثل ONU)</label>`, `<button class="btn grad" data-ok>حفظ</button><button class="btn sec" data-close>إلغاء</button>`);
+  m.querySelector('[data-ok]').onclick = () => { const n = $('#maN').value.trim(), u = $('#maU').value.trim(); if (!n || !u) return toast('أكمل الاسم والوحدة', 'bad');
+    DB.settings.mats = flatMats().map(o => o.id === x.id ? { ...o, name: n, unit: u, dev: $('#maD').checked } : o); logA(`تعديل المادة ${n}`); save(); m.remove(); renderDesk(); }; }
+async function matDel(id) { const x = MAT(id); const used = DB.mov.some(v => v.mat === id);
+  if (!(await ask({ title: `حذف المادة ${esc(x.name)}`, text: used ? 'لهذه المادة حركات سابقة، ستختفي من المخزن والتسليم والصرف، ويبقى اسمها ظاهرا في السجلات القديمة.' : 'ستحذف المادة من القائمة.', tone: 'bad', icon: 'trash', ok: 'حذف' }))) return;
+  DB.settings.mats = used ? flatMats().map(o => o.id === id ? { ...o, hidden: true } : o) : flatMats().filter(o => o.id !== id); logA(`حذف المادة ${x.name}`); save(); toast('حذفت المادة', 'ok'); renderDesk(); }
+
+/* تقرير المواد */
+/* تقرير صرف المواد: الفني، كم صرف، وشنو صرف */
+const matTxt = L => L.filter(([, q]) => q).map(([x, q]) => `${x.name}\u200F: ${nf(q)}`).join('\n') || '—';
+function matsRep(mk) { const M = ITEMS(), P = DB.mov.filter(v => v.kind === 'use' && inPer(v.at, mk)), q = (L, id) => L.filter(v => v.mat === id).reduce((a, v) => a + v.qty, 0);
+  const R = techs().map(u => { const X = P.filter(v => v.tid === u.id); return { u, n: X.reduce((a, v) => a + v.qty, 0), tk: new Set(X.map(v => v.tk)).size, L: M.map(x => [x, q(X, x.id)]) }; }).sort((a, b) => b.n - a.n);
+  return { title: 'صرف المواد', period: perName(mk), sum: [['المصروف', nf(P.reduce((a, v) => a + v.qty, 0))], ['تذاكر بمواد', new Set(P.map(v => v.tk)).size], ...M.map(x => [x.name, q(P, x.id)]).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => [n, nf(v)])],
+    cols: ['الفني', 'عدد المصروف', 'تذاكر', 'المواد المصروفة'], rows: R.map(r => [r.u.name, nf(r.n), r.tk, matTxt(r.L)]) }; }
+/* تقرير العهدة: شنو بعهدة كل فني الآن */
+function custRep() { const M = ITEMS(), R = techs().map(u => { const L = M.map(x => [x, Math.max(0, bal(u.id, x.id))]); return { u, n: L.reduce((a, [, q]) => a + q, 0), L }; }).sort((a, b) => b.n - a.n);
+  return { title: 'عهدة الفنيين', period: `لغاية ${perName(dayKey(Date.now()) + '~' + dayKey(Date.now())).replace('يوم ', '')}`, sum: [['مجموع العهدة', nf(R.reduce((a, r) => a + r.n, 0))], ...M.map(x => [x.name, R.reduce((a, r) => a + Math.max(0, bal(r.u.id, x.id)), 0)]).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => [n, nf(v)])],
+    cols: ['الفني', 'عدد القطع', 'المواد'], rows: R.map(r => [r.u.name, nf(r.n), matTxt(r.L)]) }; }
+
+/* خانة سيريال لكل جهاز مستخدم (إلزامية على الفني) */
+function snFields(row) { const box = row && row.querySelector('.mt-sn'); if (!box) return; const n = Math.min(20, Math.max(0, parseInt(row.querySelector('.mt-q input').value) || 0)), cur = [...box.querySelectorAll('input')].map(i => i.value);
+  box.innerHTML = Array.from({ length: n }, (_, k) => `<input class="inp num" dir="ltr" placeholder="سيريال الجهاز ${n > 1 ? k + 1 : ''}" value="${esc(cur[k] || '')}" autocapitalize="characters">`).join(''); }

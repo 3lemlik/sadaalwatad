@@ -1,0 +1,1 @@
+{"name": "صدى الوتد تجريبي", "short_name": "صدى الوتد", "start_url": "./", "scope": "./", "display": "standalone", "dir": "rtl", "lang": "ar", "background_color": "#F5F6F8", "theme_color": "#0253AC", "icons": [{"src": "icon-192.png", "sizes": "192x192", "type": "image/png"}, {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
