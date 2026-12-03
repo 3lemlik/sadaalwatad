@@ -132,7 +132,7 @@ function matsRep(mk) { const M = ITEMS(), P = DB.mov.filter(v => v.kind === 'use
 /* تقرير العهدة: شنو بعهدة كل فني الآن */
 function custRep() { const M = ITEMS(), R = techs().map(u => { const L = M.map(x => [x, Math.max(0, bal(u.id, x.id))]); return { u, n: L.reduce((a, [, q]) => a + q, 0), L }; }).sort((a, b) => b.n - a.n);
   return { title: 'عهدة الفنيين', period: `لغاية ${perName(dayKey(Date.now()) + '~' + dayKey(Date.now())).replace('يوم ', '')}`, sum: [['مجموع العهدة', nf(R.reduce((a, r) => a + r.n, 0))], ...M.map(x => [x.name, R.reduce((a, r) => a + Math.max(0, bal(r.u.id, x.id)), 0)]).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => [n, nf(v)])],
-    cols: ['الفني', 'عدد القطع', 'ما بعهدته'], rows: R.map(r => [r.u.name, nf(r.n), matTxt(r.L)]) }; }
+    cols: ['الفني', 'عدد القطع', 'المواد'], rows: R.map(r => [r.u.name, nf(r.n), matTxt(r.L)]) }; }
 
 /* خانة سيريال لكل جهاز مستخدم (إلزامية على الفني) */
 function snFields(row) { const box = row && row.querySelector('.mt-sn'); if (!box) return; const n = Math.min(20, Math.max(0, parseInt(row.querySelector('.mt-q input').value) || 0)), cur = [...box.querySelectorAll('input')].map(i => i.value);

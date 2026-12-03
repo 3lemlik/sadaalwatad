@@ -758,3 +758,4 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .perp{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}.perp select{width:auto;height:40px}.perp label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}.perp input{width:auto;height:40px}.rp-bar .perp select,.rp-bar .perp input{height:38px}
 .pp-tb td{white-space:pre-line}
 .at-q{display:flex;gap:6px}
+.perq{display:flex;gap:6px;flex-wrap:nowrap}.perq .chip{height:36px}
