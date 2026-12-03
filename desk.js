@@ -232,6 +232,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-anv]'))) return annDetail(b.dataset.anv);
   if ((b = q('[data-mv]'))) return movSheet(b.dataset.mv, b.dataset.mt || '');
   if ((b = q('[data-mvdel]'))) { const v = DB.mov.find(x => x.id === b.dataset.mvdel); if (!v || !(await ask({ title: 'حذف الحركة', text: `${KIND[v.kind][0]} ${MAT(v.mat).name} ${nf(v.qty)} ${MAT(v.mat).unit} · ${esc(U(v.tid).name)}`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.mov = DB.mov.filter(x => x !== v); logA('حذف حركة مواد'); save(); return renderDesk(); }
+  if ((b = q('[data-matdel]'))) return matDel(b.dataset.matdel);
   if ((b = q('[data-matedit]'))) return matSheet(MATS().find(x => x.id === b.dataset.matedit));
   if ((b = q('[data-avf]'))) { AVF = b.dataset.avf; AVX = false; return renderDesk(); }
   if ((b = q('[data-avx]'))) { AVX = !AVX; return renderDesk(); }

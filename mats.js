@@ -2,10 +2,13 @@
    حركات المواد في مجموعة mov: تسليم (give) واسترجاع (ret) من المكتب، وصرف (use) من الفني على التذكرة.
    رصيد الفني = المسلم - المسترجع - المصروف. الأجهزة تحسب بالعدد، والسيريال اختياري يسجله المكتب. */
 const DEF_MATS = [{ id: 'cable', name: 'كيبل', unit: 'قطعة', dev: false, sizes: [40, 50, 100] }, { id: 'onu', name: 'ONU', unit: 'جهاز', dev: true }];
-const MATS = () => (DB.settings.mats && DB.settings.mats.length ? DB.settings.mats : DEF_MATS);
+const ALLMATS = () => (DB.settings.mats && DB.settings.mats.length ? DB.settings.mats : DEF_MATS);
+const MATS = () => ALLMATS().filter(m => !m.hidden);
 /* المادة ذات الأطوال (مثل الكيبل) تتحول إلى بنود: كيبل 40 متر، كيبل 50 متر... وكل بند يُعد بالقطعة */
-const ITEMS = () => MATS().flatMap(m => m.sizes && m.sizes.length && !m.dev ? m.sizes.map(z => ({ id: m.id + ':' + z, name: `${m.name} ${z} متر`, unit: 'قطعة', dev: false, parent: m.id, size: z })) : [m]);
-const MAT = id => ITEMS().find(m => m.id === id) || MATS().find(m => m.id === id) || { id, name: id, unit: '', dev: false };
+const itemsOf = L => L.flatMap(m => m.sizes && m.sizes.length && !m.dev ? m.sizes.map(z => ({ id: m.id + ':' + z, name: `${m.name} ${z} متر`, unit: 'قطعة', dev: false, parent: m.id, size: z })) : [m]);
+const ITEMS = () => itemsOf(MATS());
+const MAT = id => { const A = ALLMATS(), f = itemsOf(A).find(m => m.id === id) || A.find(m => m.id === id); if (f) return f; const [p, z] = String(id).split(':'), par = A.find(m => m.id === p); return par && z ? { id, name: `${par.name} ${z} متر`, unit: 'قطعة', dev: false } : (OLD_MATS[id] || { id, name: id, unit: '', dev: false }); };
+const OLD_MATS = { cable: { id: 'cable', name: 'كيبل', unit: 'متر', dev: false } };
 const nf = n => (Math.round(n * 100) / 100).toString();
 function bal(tid, mid) { let q = 0; DB.mov.forEach(v => { if (v.tid !== tid || v.mat !== mid) return; q += v.kind === 'give' ? v.qty : -v.qty; }); return q; }
 function heldSerials(tid, mid) { const S = new Set(); DB.mov.filter(v => v.tid === tid && v.mat === mid).sort((a, b) => a.at - b.at).forEach(v => (v.serials || []).forEach(s => v.kind === 'give' ? S.add(s) : S.delete(s))); return [...S]; }
@@ -75,15 +78,19 @@ function movSheet(kind, tid) { const M = ITEMS(), T = techs(), isG = kind === 'g
 
 /* قائمة المواد في الإعدادات */
 function matsCard() { const M = MATS(); return `<div class="card" style="margin-top:18px"><div class="card-h"><h3>قائمة المواد</h3><small>المواد التي يسجلها الفني عند الحل</small><span class="sp"></span><button class="btn soft sm" data-act="matadd">${ic('plus')}إضافة مادة</button></div>
-  <div class="tw"><table class="tbl"><thead><tr><th>المادة</th><th>الوحدة</th><th>النوع</th><th></th></tr></thead><tbody>${M.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.unit)}</td><td>${x.dev ? '<span class="bdg prog">جهاز بالعدد</span>' : x.sizes && x.sizes.length ? `<span class="bdg res">قطع بأطوال: ${x.sizes.join('، ')} متر</span>` : '<span class="bdg closed">بالكمية</span>'}</td><td><button class="btn sec sm" data-matedit="${x.id}">تعديل</button></td></tr>`).join('')}</tbody></table></div></div>`; }
+  <div class="tw"><table class="tbl"><thead><tr><th>المادة</th><th>الوحدة</th><th>النوع</th><th></th></tr></thead><tbody>${M.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.unit)}</td><td>${x.dev ? '<span class="bdg prog">جهاز بالعدد</span>' : x.sizes && x.sizes.length ? `<span class="bdg res">قطع بأطوال: ${x.sizes.join('، ')} متر</span>` : '<span class="bdg closed">بالكمية</span>'}</td><td><button class="btn sec sm" data-matedit="${x.id}">تعديل</button> <button class="btn dan sm" data-matdel="${x.id}">حذف</button></td></tr>`).join('')}</tbody></table></div></div>`; }
 function matSheet(x) { const isNew = !x; x = x || { id: 'm' + uid(), name: '', unit: '', dev: false };
   const m = modal(isNew ? 'إضافة مادة' : 'تعديل مادة', `<div class="grid2"><div class="fld"><label>اسم المادة <i>*</i></label><input class="inp" id="maN" value="${esc(x.name)}" placeholder="مثال: كونكتر"></div><div class="fld"><label>الوحدة <i>*</i></label><input class="inp" id="maU" value="${esc(x.unit)}" placeholder="متر، قطعة، جهاز"></div></div>
     <div class="fld"><label>الأطوال بالمتر (للمواد التي تأتي قطعا مثل الكيبل)</label><input class="inp num" id="maZ" dir="ltr" value="${esc((x.sizes || []).join(', '))}" placeholder="40, 50, 100"><small class="hint">اتركه فارغا إذا كانت المادة تحسب بالكمية العادية</small></div>
-    <label class="mt-none"><input type="checkbox" id="maD" ${x.dev ? 'checked' : ''}> جهاز (مثل ONU): يحسب بالعدد، والسيريال اختياري للمكتب عند التسليم</label>`, `<button class="btn grad" data-ok>حفظ</button>${isNew || DB.mov.some(v => v.mat === x.id || String(v.mat).startsWith(x.id + ':')) ? '' : '<button class="btn dan" data-del>حذف</button>'}<button class="btn sec" data-close>إلغاء</button>`);
+    <label class="mt-none"><input type="checkbox" id="maD" ${x.dev ? 'checked' : ''}> جهاز (مثل ONU): يحسب بالعدد، والسيريال اختياري للمكتب عند التسليم</label>`, `<button class="btn grad" data-ok>حفظ</button>${isNew ? '' : '<button class="btn dan" data-del>حذف</button>'}<button class="btn sec" data-close>إلغاء</button>`);
   m.querySelector('[data-ok]').onclick = () => { const n = $('#maN').value.trim(), u = $('#maU').value.trim(); if (!n || !u) return toast('أكمل الاسم والوحدة', 'bad');
-    const L = MATS().map(o => ({ ...o })); const i = L.findIndex(o => o.id === x.id), z = $('#maZ').value.split(/[\s,،]+/).map(Number).filter(v => v > 0).sort((a, b) => a - b), o = { id: x.id, name: n, unit: z.length ? 'قطعة' : u, dev: $('#maD').checked, sizes: $('#maD').checked ? [] : z }; if (i > -1) L[i] = o; else L.push(o);
+    const L = ALLMATS().map(o => ({ ...o })); const i = L.findIndex(o => o.id === x.id), z = $('#maZ').value.split(/[\s,،]+/).map(Number).filter(v => v > 0).sort((a, b) => a - b), o = { id: x.id, name: n, unit: z.length ? 'قطعة' : u, dev: $('#maD').checked, sizes: $('#maD').checked ? [] : z }; if (i > -1) L[i] = o; else L.push(o);
     DB.settings.mats = L; logA(`${isNew ? 'إضافة' : 'تعديل'} المادة ${n}`); save(); m.remove(); renderDesk(); };
-  const del = m.querySelector('[data-del]'); if (del) del.onclick = () => { DB.settings.mats = MATS().filter(o => o.id !== x.id); save(); m.remove(); renderDesk(); }; }
+  const del = m.querySelector('[data-del]'); if (del) del.onclick = async () => { m.remove(); await matDel(x.id); }; }
+/* حذف مادة: إذا لها حركات سابقة تخفى فقط حتى يبقى السجل صحيحا */
+async function matDel(id) { const x = ALLMATS().find(o => o.id === id); if (!x) return; const used = DB.mov.some(v => v.mat === id || String(v.mat).startsWith(id + ':'));
+  if (!(await ask({ title: `حذف المادة ${esc(x.name)}`, text: used ? 'لهذه المادة حركات سابقة، ستختفي من القوائم والتسليم والصرف، ويبقى اسمها ظاهرا في السجلات القديمة.' : 'ستحذف المادة من القائمة.', tone: 'bad', icon: 'trash', ok: 'حذف' }))) return;
+  DB.settings.mats = used ? ALLMATS().map(o => o.id === id ? { ...o, hidden: true } : o) : ALLMATS().filter(o => o.id !== id); logA(`حذف المادة ${x.name}`); save(); toast('حذفت المادة', 'ok'); renderDesk(); }
 
 /* تقرير المواد */
 function matsRep(mk) { const M = ITEMS(), [Y, Mo] = mk.split('-').map(Number), inM = v => monthKey(v.at) === mk, P = DB.mov.filter(inM);
