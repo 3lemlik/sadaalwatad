@@ -11,7 +11,7 @@ function presTag(id) { const p = presOf(id), a = attToday(id), duty = a && a.in 
   return `<small class="presw">${main}${geo}</small>`; }
 setInterval(() => { if (ME && ME.role !== 'tech' && $('#desk')) onData(); }, 60000);
 const NAV = () => [['dash', 'dash', 'لوحة المتابعة'], ['tickets', 'tk', 'التذاكر'], ['techs', 'users', 'الفنيون'], ['att', 'clock', 'الحضور والدوام'], ['mats', 'box', 'المواد والعهدة'], ['ann', 'bell', 'التبليغات'], ...(isAdmin() ? [['rep', 'rep', 'التقارير الشهرية'], ['set', 'gear', 'الإعدادات']] : [])];
-const TITLES = { dash: 'لوحة المتابعة', tickets: 'التذاكر', techs: 'الفنيون', att: 'الحضور والدوام', rep: 'التقارير الشهرية', set: 'الإعدادات' };
+const TITLES = { dash: 'لوحة المتابعة', tickets: 'التذاكر', techs: 'الفنيون', att: 'الحضور والدوام', rep: 'التقارير الشهرية', set: 'الإعدادات', mats: 'المواد والعهدة', ann: 'التبليغات' };
 function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = DB.alerts.filter(a => a.status === 'pending').length, active = DB.tickets.filter(t => t.status !== 'closed').length;
   $('#root').innerHTML = `<div id="desk" class="${localStorage.getItem('sat_side') === '1' ? 'col' : ''}"><aside class="side"><div class="brand">${logo()}<div class="bt"><b>صدى الوتد</b><small>نظام إدارة الصيانة</small></div><button class="ib side-t" data-act="side" title="طي القائمة">${ic('side')}</button></div>
    <nav class="nav">${NAV().map(([k, i, n]) => `<button data-pg="${k}" class="${PG === k ? 'on' : ''}" title="${n}">${ic(i)}<span>${n}</span>${k === 'tickets' && active ? `<span class="cnt num" style="background:var(--brand)">${active}</span>` : ''}${k === 'att' && pend ? `<span class="cnt num">${pend}</span>` : ''}</button>`).join('')}</nav>
