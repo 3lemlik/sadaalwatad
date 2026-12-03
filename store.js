@@ -67,7 +67,7 @@ const STORE = {
     COLS.forEach(col => { const K = this.known[col] || (this.known[col] = {}), seen = {};
       DB[col].forEach(o => { if (!o.id) o.id = uid() + uid(); seen[o.id] = 1; const s = stable(o); if (K[o.id] !== s) { ops.push(['set', col + '/' + o.id, clean(o)]); K[o.id] = s; } });
       if (DELETABLE.includes(col)) Object.keys(K).forEach(id => { if (!seen[id]) { ops.push(['del', col + '/' + id]); delete K[id]; } }); });
-    const ss = stable(DB.settings); if (ss !== this.knownSet && ME.role === 'admin') { ops.push(['set', 'settings/main', clean(DB.settings)]); this.knownSet = ss; }
+    const ss = stable(DB.settings); if (ss !== this.knownSet && (ME.role === 'admin' || (ME.perms && (ME.perms.set || ME.perms.mats)))) { ops.push(['set', 'settings/main', clean(DB.settings)]); this.knownSet = ss; }
     for (let i = 0; i < ops.length; i += 400) { const b = FS.batch(); ops.slice(i, i + 400).forEach(([k, p, d]) => k === 'set' ? b.set(FS.doc(p), d) : b.delete(FS.doc(p)));
       try { await b.commit(); } catch (e) { console.warn(e); toast(e.code === 'permission-denied' ? 'لم يحفظ التعديل: لا تملك الصلاحية' : 'تعذر الحفظ، تحقق من الاتصال', 'bad'); } }
   },

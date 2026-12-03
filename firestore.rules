@@ -7,6 +7,7 @@ service cloud.firestore {
     function active() { return signed() && exists(uref()) && me().get('off', false) != true; }
     function admin() { return active() && me().role == 'admin'; }
     function staff() { return active() && me().role in ['admin', 'office']; }
+    function can(p) { return admin() || (staff() && me().get('perms', {}).get(p, false) == true); }
     function tech() { return active() && me().role == 'tech'; }
     function own(d) { return d.tid == request.auth.uid; }
 
@@ -20,14 +21,15 @@ service cloud.firestore {
     }
     match /settings/{d} {
       allow read: if active();
-      allow write: if admin();
+      allow write: if can('set') || can('mats');
     }
     match /users/{uid} {
       allow read: if active() || (signed() && request.auth.uid == uid);
-      allow create: if admin()
+      allow create: if admin() || (can('techs') && request.resource.data.role == 'tech')
         || (signed() && request.auth.uid == uid && request.resource.data.role == 'admin'
             && !exists(/databases/$(db)/documents/meta/setup));
-      allow update: if admin() && !(request.auth.uid == uid && request.resource.data.get('off', false) == true);
+      allow update: if (admin() && !(request.auth.uid == uid && (request.resource.data.get('off', false) == true || request.resource.data.role != 'admin')))
+        || (can('techs') && resource.data.role == 'tech' && request.resource.data.role == 'tech');
       allow delete: if false;
     }
     match /tickets/{id} {
@@ -39,7 +41,7 @@ service cloud.firestore {
             && request.resource.data.status in ['prog', 'res'])
         || (tech() && resource.data.techId == null && request.resource.data.techId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['techId', 'updates']));
-      allow delete: if admin();
+      allow delete: if can('tkdel');
     }
     match /att/{id} {
       allow read: if staff() || (tech() && own(resource.data));
@@ -54,7 +56,7 @@ service cloud.firestore {
     }
     match /ded/{id} {
       allow read: if staff() || (tech() && own(resource.data));
-      allow write: if admin();
+      allow write: if can('techs');
     }
     match /log/{id} {
       allow read: if staff();
@@ -68,7 +70,7 @@ service cloud.firestore {
     match /mov/{id} {
       allow read: if staff() || (tech() && own(resource.data));
       allow create: if staff() || (tech() && own(request.resource.data) && request.resource.data.kind == 'use');
-      allow update, delete: if admin();
+      allow update, delete: if can('mats');
     }
     match /ann/{id} {
       allow read: if staff() || (tech() && ('all' in resource.data.aud || request.auth.uid in resource.data.aud));
@@ -77,11 +79,11 @@ service cloud.firestore {
         || (tech() && ('all' in resource.data.aud || request.auth.uid in resource.data.aud)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reads'])
             && request.resource.data.reads.diff(resource.data.reads).affectedKeys().hasOnly([request.auth.uid]));
-      allow delete: if admin();
+      allow delete: if can('del');
     }
     match /subs/{id} {
       allow read, create, update: if staff();
-      allow delete: if admin();
+      allow delete: if can('del');
     }
     match /calls/{id} {
       allow read, create, update: if staff();

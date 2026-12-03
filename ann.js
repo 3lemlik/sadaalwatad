@@ -25,7 +25,7 @@ function annDetail(id) { const a = DB.ann.find(x => x.id === id); if (!a) return
   const m = modal(esc(a.title), `<p class="an-body">${esc(a.body).replace(/\n/g, '<br>')}</p><small class="hint">${dfmt(a.at)} · بواسطة ${esc(U(a.by).name)}</small>
     <div class="an-g"><div><h4>${ic('ck')}اطلع (${R.length})</h4>${R.map(u => `<div class="an-p"><span class="av">${esc(initials(u.name))}</span><b>${esc(u.name)}</b><small>${dfmt(a.reads[u.id])}</small></div>`).join('') || '<p class="hint">لا أحد بعد</p>'}</div>
     <div><h4 class="nr">${ic('clock')}لم يطلع (${N.length})</h4>${N.map(u => `<div class="an-p"><span class="av">${esc(initials(u.name))}</span><b>${esc(u.name)}</b></div>`).join('') || '<p class="hint">اطلع الجميع</p>'}</div></div>`,
-    `${isAdmin() ? '<button class="btn dan" data-del>حذف التبليغ</button>' : ''}<button class="btn sec" data-close>إغلاق</button>`);
+    `${can('del') ? '<button class="btn dan" data-del>حذف التبليغ</button>' : ''}<button class="btn sec" data-close>إغلاق</button>`);
   const d = m.querySelector('[data-del]'); if (d) d.onclick = async () => { if (!(await ask({ title: 'حذف التبليغ', text: 'سيختفي من تطبيق الفنيين.', tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.ann = DB.ann.filter(x => x !== a); logA(`حذف تبليغ: ${a.title}`); save(); m.remove(); renderDesk(); }; }
 
 /* عند الفني */
