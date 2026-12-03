@@ -21,20 +21,24 @@ function matsSheet(t) {
     d.innerHTML = `<div class="dlg-b mt-b"><span class="dlg-i brand">${ic('box')}</span><h3>المواد المستخدمة</h3><p>سجل عدد ما صرفته في هذه التذكرة، وسيخصم من عهدتك.</p>
       <div class="mt-l">${M.map(m => { const held = m.dev ? heldSerials(ME.id, m.id) : [], b = bal(ME.id, m.id);
         return `<div class="mt-i" data-m="${m.id}"><div class="mt-h"><b>${esc(m.name)}</b><small>بعهدتك: <span class="num ${b < 0 ? 'neg' : ''}">${nf(b)}</span> ${esc(m.unit)}</small></div>
-        ${`<div class="mt-q"><button type="button" class="ib" data-q="-1">${ic('minus')}</button><input class="inp num" type="number" inputmode="decimal" min="0" step="1" value="" placeholder="0"><button type="button" class="ib" data-q="1">${ic('plus')}</button><span>${esc(m.unit)}</span></div>`}</div>`; }).join('')}</div>
+        ${`<div class="mt-q"><button type="button" class="ib" data-q="-1">${ic('minus')}</button><input class="inp num" type="number" inputmode="decimal" min="0" step="1" value="" placeholder="0"><button type="button" class="ib" data-q="1">${ic('plus')}</button><span>${esc(m.unit)}</span></div>${m.dev ? '<div class="mt-sn"></div>' : ''}`}</div>`; }).join('')}</div>
       <label class="mt-none"><input type="checkbox" id="mtN"> لم تستخدم أي مواد في هذه التذكرة</label><small class="dlg-e"></small>
       <div class="dlg-a"><button class="btn okb" data-dok>${ic('ck')}تأكيد الحل</button><button class="btn sec" data-dno>إلغاء</button></div></div>`;
     const done = v => { d.remove(); res(v); };
     d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-dno]')) return done(false);
-      const qb = e.target.closest('[data-q]'); if (qb) { const i = qb.parentElement.querySelector('input'); i.value = Math.max(0, (+i.value || 0) + +qb.dataset.q); return; }
+      const qb = e.target.closest('[data-q]'); if (qb) { const i = qb.parentElement.querySelector('input'); i.value = Math.max(0, (+i.value || 0) + +qb.dataset.q); snFields(i.closest('.mt-i')); return; }
       if (!e.target.closest('[data-dok]')) return;
-      const none = d.querySelector('#mtN').checked, out = [];
+      const none = d.querySelector('#mtN').checked, out = []; let bad = '';
       d.querySelectorAll('.mt-i').forEach(row => { const m = MAT(row.dataset.m);
-        const q = parseFloat(row.querySelector('input').value); if (q > 0) out.push({ mat: m.id, qty: q }); });
+        const q = parseFloat(row.querySelector('.mt-q input').value); if (!(q > 0)) return;
+        if (m.dev) { const S = [...row.querySelectorAll('.mt-sn input')].map(i => i.value.trim().toUpperCase()); if (S.some(x => !x)) { bad = `اكتب سيريال كل جهاز ${m.name} مستخدم`; return; } if (new Set(S).size !== S.length) { bad = 'يوجد سيريال مكرر'; return; } out.push({ mat: m.id, qty: S.length, serials: S }); }
+        else out.push({ mat: m.id, qty: q }); });
+      if (bad && !none) { d.querySelector('.dlg-e').textContent = bad; return; }
       if (!none && !out.length) { d.querySelector('.dlg-e').textContent = 'سجل المواد المستخدمة أو أشر أنه لم تستخدم مواد'; return; }
       if (none && out.length) { d.querySelector('.dlg-e').textContent = 'ألغ التأشير أو احذف الكميات'; return; }
       done({ none, mats: out }); });
     d.querySelector('#mtN').onchange = e => d.querySelectorAll('.mt-l input').forEach(i => i.disabled = e.target.checked);
+    d.addEventListener('input', e => { if (e.target.closest('.mt-q')) snFields(e.target.closest('.mt-i')); });
     document.body.appendChild(d); });
 }
 function applyUse(t, r) { t.mats = r.mats; t.noMats = r.none; r.mats.forEach(x => DB.mov.push({ id: uid() + uid(), at: Date.now(), by: ME.id, tid: ME.id, kind: 'use', mat: x.mat, qty: x.qty, serials: x.serials || [], tk: t.id, tno: t.no })); }
@@ -97,3 +101,7 @@ function matsRep(mk) { const M = ITEMS(), [Y, Mo] = mk.split('-').map(Number), i
   return { title: 'صرف المواد والعهدة', period: `${MON[Mo - 1]} ${Y}`, sum: M.slice(0, 2).map(x => [`${x.name} مصروف`, nf(P.filter(v => v.mat === x.id && v.kind === 'use').reduce((a, v) => a + v.qty, 0)) + ' ' + x.unit]).concat([['حركات الشهر', P.length], ['تذاكر بمواد', new Set(P.filter(v => v.kind === 'use').map(v => v.tk)).size]]),
     cols: ['الفني', ...M.flatMap(x => [`${x.name} مستلم`, `${x.name} مصروف`, `${x.name} الرصيد`])],
     rows: techs().map(u => [u.name, ...M.flatMap(x => { const q = k => nf(P.filter(v => v.tid === u.id && v.mat === x.id && v.kind === k).reduce((a, v) => a + v.qty, 0)); return [q('give'), q('use'), nf(bal(u.id, x.id))]; })]) }; }
+
+/* خانة سيريال لكل جهاز مستخدم (إلزامية على الفني) */
+function snFields(row) { const box = row && row.querySelector('.mt-sn'); if (!box) return; const n = Math.min(20, Math.max(0, parseInt(row.querySelector('.mt-q input').value) || 0)), cur = [...box.querySelectorAll('input')].map(i => i.value);
+  box.innerHTML = Array.from({ length: n }, (_, k) => `<input class="inp num" dir="ltr" placeholder="سيريال الجهاز ${n > 1 ? k + 1 : ''}" value="${esc(cur[k] || '')}" autocapitalize="characters">`).join(''); }
