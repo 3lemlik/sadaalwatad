@@ -77,6 +77,20 @@ let POSTSEEN = null;
 function notifyPost() { if (!ME || ME.role === 'tech') return; const cur = DB.tickets.filter(isPost).map(t => t.id + ':' + t.postponed.at);
   if (POSTSEEN === null) { POSTSEEN = new Set(cur); return; }
   cur.forEach(k => { if (POSTSEEN.has(k)) return; POSTSEEN.add(k); const t = DB.tickets.find(x => x.id === k.split(':')[0]); if (t) toast(`أجل ${U(t.techId).name} التذكرة #${t.no}: ${t.postponed.reason}`, 'warn'); }); }
+/* تحديث الشاشة بدون إعادة بنائها: يغير فقط ما تغير، حتى لا ترمش الصور والأزرار */
+function morph(a, b) { const ac = [...a.childNodes], bc = [...b.childNodes];
+  for (let i = 0; i < bc.length; i++) { const x = ac[i], y = bc[i];
+    if (!x) { a.appendChild(y.cloneNode(true)); continue; }
+    if (x.isEqualNode(y)) continue;
+    if (x.nodeType !== y.nodeType || x.nodeName !== y.nodeName || x.nodeType !== 1) { a.replaceChild(y.cloneNode(true), x); continue; }
+    [...x.attributes].forEach(t => { if (!y.hasAttribute(t.name)) x.removeAttribute(t.name); });
+    [...y.attributes].forEach(t => { if (x.getAttribute(t.name) !== t.value) x.setAttribute(t.name, t.value); });
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName)) continue;
+    morph(x, y); }
+  for (let i = ac.length - 1; i >= bc.length; i--) if (ac[i].parentNode === a) a.removeChild(ac[i]); }
+function setRoot(html, full) { const r = document.getElementById('root'); if (!full && r._h === html) return; r._h = html;
+  if (full || !r.firstElementChild || !r.querySelector('#tapp')) { r.innerHTML = html; return; }
+  const t = document.createElement('div'); t.innerHTML = html; morph(r, t); }
 function boot() {
   if (!STORE.init()) return msgScreen('النظام غير مهيأ', 'لم تضبط إعدادات قاعدة البيانات بعد.');
   msgScreen('', '', true);
