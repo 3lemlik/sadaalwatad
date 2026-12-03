@@ -136,8 +136,8 @@ function renderPageOrDesk() { renderDesk(); }
 
 /* ===== تسجيل الدخول ===== */
 function renderLogin(err) { clearOverlays(); const y = new Date().getFullYear(); $('#root').innerHTML = `<div id="login">
-  <aside class="lg-side"><div class="lg-brand"><img src="mark-d.png" alt=""><div><b>صدى الوتد</b><small>لحلول التقنية والطاقة</small></div></div>
-   <div class="lg-copy"><span class="lg-pill">${ic('tk')}نظام إدارة الصيانة والفنيين</span><h2>كل تذكرة موثقة،<br>وكل فني في مكانه الصحيح.</h2><p>متابعة الأعطال من لحظة البلاغ حتى التأكد من حلها، مع حضور مرتبط بموقع المكتب وتقارير شهرية جاهزة.</p></div>
+  <aside class="lg-side"><div class="lg-brand"><img src="mark-d.png" alt=""><div><b>صدى الوتد</b></div></div>
+   <div class="lg-copy"><h2>كل تذكرة موثقة،<br>وكل فني في مكانه الصحيح.</h2><p>متابعة الأعطال من لحظة البلاغ حتى التأكد من حلها، مع حضور مرتبط بموقع المكتب وتقارير شهرية جاهزة.</p></div>
    <div class="lg-mock" aria-hidden="true">
     <div class="mk mk1"><div class="mk-h"><span class="num">#1024</span><span class="mk-b ok">تم الحل</span></div><b>انقطاع الخدمة</b><small>حي العسكري · الكيبل الضوئي</small><div class="mk-sig"><span class="num">-19.7</span> dBm <i></i></div></div>
     <div class="mk mk2"><span class="mk-ic">${ic('fp')}</span><div><b>تسجيل الحضور</b><small>ضمن نطاق المكتب · <span class="num">08:57</span></small></div><span class="mk-ck">${ic('ck')}</span></div>
@@ -145,12 +145,12 @@ function renderLogin(err) { clearOverlays(); const y = new Date().getFullYear();
    </div>
    <div class="lg-foot">© ${y} صدى الوتد. جميع الحقوق محفوظة.</div></aside>
   <main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
-   <div class="lg-box"><div class="lgo">${logo('', true)}</div><h1>مرحبا بعودتك</h1><p>سجل الدخول للوصول إلى لوحة الصيانة</p>
+   <div class="lg-box"><div class="lgo">${logo()}<b class="lgo-n">صدى الوتد</b></div><h1>مرحبا بعودتك</h1><p>سجل الدخول للوصول إلى لوحة الصيانة</p>
    <form class="lg-form" id="lgF" autocomplete="on"><div class="fld"><label>اسم المستخدم</label><div class="inp-ic">${ic('user')}<input class="inp" id="lgU" autocomplete="username" autocapitalize="off" dir="auto" placeholder="أدخل اسم المستخدم"></div></div>
    <div class="fld"><label>كلمة المرور</label><div class="inp-ic">${ic('lock')}<input class="inp" id="lgP" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" class="eye" data-eye title="إظهار كلمة المرور">${ic('eye')}</button></div></div>
    <label class="rem"><input type="checkbox" id="lgR" checked> تذكرني على هذا الجهاز</label>
    <button class="btn grad lg blk">تسجيل الدخول</button><div class="lg-err" id="lgE">${err || ''}</div></form>
-   <div class="foot">© ${y} صدى الوتد لحلول التقنية والطاقة</div></div></main></div>`;
+   <div class="foot">© ${y} صدى الوتد</div></div></main></div>`;
   $('#lgF').onsubmit = async e => { e.preventDefault(); const u = $('#lgU').value.trim().toLowerCase(), p = $('#lgP').value, btn = $('#lgF .btn'); if (!u || !p) return;
     btn.disabled = true; btn.textContent = 'جار التحقق…';
     try { await AUTH.setPersistence($('#lgR').checked ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); await AUTH.signInWithEmailAndPassword(emailOf(u), p); }
@@ -163,7 +163,7 @@ function clearOverlays() { document.querySelectorAll('.scrim,.mdl,.dlg,.lb,.drw-
 function logout() { clearOverlays(); stopWatch(); STORE.ping('out'); setTimeout(() => AUTH.signOut(), 300); }
 /* الإعداد الأول: إنشاء حساب المدير */
 function renderSetup() { clearOverlays(); $('#root').innerHTML = `<div id="login" class="setup"><main class="lg-main"><button class="ib lg-theme" data-ltheme title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button>
-  <div class="lg-box"><div class="lgo">${logo('', true)}</div><h1>إعداد النظام</h1><p>أنشئ حساب المدير العام. هذه الخطوة تظهر مرة واحدة فقط.</p>
+  <div class="lg-box"><div class="lgo">${logo()}<b class="lgo-n">صدى الوتد</b></div><h1>إعداد النظام</h1><p>أنشئ حساب المدير العام. هذه الخطوة تظهر مرة واحدة فقط.</p>
   <form class="lg-form" id="stF"><div class="fld"><label>الاسم الكامل</label><div class="inp-ic">${ic('user')}<input class="inp" id="stN" placeholder="اسم المدير"></div></div>
   <div class="fld"><label>اسم المستخدم (بالأحرف الإنكليزية)</label><div class="inp-ic">${ic('user')}<input class="inp" id="stU" dir="ltr" autocapitalize="off" autocomplete="username" placeholder="admin"></div></div>
   <div class="fld"><label>كلمة المرور</label><div class="inp-ic">${ic('lock')}<input class="inp" id="stP" type="password" autocomplete="new-password" placeholder="6 أحرف على الأقل"></div></div>
