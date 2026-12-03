@@ -18,7 +18,7 @@ const STORE = {
     try { FS.enablePersistence({ synchronizeTabs: true }).catch(() => { }); } catch (e) { }
     return true;
   },
-  reset() { this.unsubs.forEach(u => u()); this.unsubs = []; this.known = {}; this.owners = {}; this.knownSet = ''; this.ready = false; COLS.forEach(c => DB[c] = []); },
+  reset() { this.unsubs.forEach(u => u()); this.unsubs = []; this.known = {}; this.owners = {}; this.knownSet = ''; this.errShown = {}; this.ready = false; COLS.forEach(c => DB[c] = []); },
   /* يستقبل التغييرات ويحدث العناصر في مكانها حتى تبقى المراجع المفتوحة صالحة */
   owners: {},
   apply(col, snap, lk) {
@@ -33,7 +33,7 @@ const STORE = {
     });
     this.changed();
   },
-  listen(col, q, lk = col) { this.unsubs.push(q.onSnapshot(s => this.apply(col, s, lk), e => this.err(e))); },
+  listen(col, q, lk = col) { this.unsubs.push(q.onSnapshot(s => this.apply(col, s, lk), e => this.err(e, col))); },
   start(me) {
     this.reset(); const now = Date.now(), D = 864e5, staff = me.role !== 'tech', c = n => FS.collection(n);
     this.listen('users', c('users'));
@@ -50,11 +50,14 @@ const STORE = {
     } else {
       ['tickets', 'att', 'alerts', 'ded', 'mov'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
       this.listen('tickets', c('tickets').where('techId', '==', null), 'pool');
-      this.listen('ann', c('ann').where('aud', 'array-contains-any', ['all', me.id]));
+      this.listen('ann', c('ann').where('aud', 'array-contains', 'all'), 'ann-all');
+      this.listen('ann', c('ann').where('aud', 'array-contains', me.id), 'ann-me');
     }
   },
   changed() { clearTimeout(this.rTimer); this.rTimer = setTimeout(() => window.onData && onData(), 250); },
-  err(e) { console.warn(e); if (e && e.code === 'permission-denied') { toast('لا تملك صلاحية الوصول، راجع المدير', 'bad'); } },
+  errShown: {},
+  err(e, col) { console.warn(col, e); if (!e || e.code !== 'permission-denied' || this.errShown[col]) return; this.errShown[col] = 1; const N = { ann: 'التبليغات', mov: 'المواد والعهدة', tickets: 'التذاكر', att: 'الحضور', alerts: 'التنبيهات', ded: 'الخصومات', log: 'السجل', users: 'الحسابات' };
+    toast(`تعذر تحميل ${N[col] || 'البيانات'}: قواعد الحماية في Firebase غير محدّثة`, 'bad'); },
   /* الحفظ: يقارن كل عنصر بآخر نسخة معروفة ويرسل المتغير فقط */
   async save() {
     if (!FS || !ME) return; const ops = [];
