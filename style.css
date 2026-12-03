@@ -793,3 +793,4 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .lg-ft{position:absolute;bottom:20px;left:0;right:0;text-align:center;color:var(--faint);font-size:12.5px}
 #login.lv-b .lg-theme{position:absolute;top:20px;left:20px}
 @media(max-width:560px){#login.lv-b .lg-box{padding:26px 20px 20px}.lg-wmk{width:340px;left:-80px;bottom:-80px}}
+.lg-by{display:block;margin-top:4px;font-size:12px;letter-spacing:.3px}.lg-by b{color:var(--mute);font-weight:700}

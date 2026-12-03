@@ -170,7 +170,7 @@ function renderLogin(err) { clearOverlays(); const y = new Date().getFullYear();
    <div class="fld"><label>كلمة المرور</label><div class="inp-ic">${ic('lock')}<input class="inp" id="lgP" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" class="eye" data-eye title="إظهار كلمة المرور">${ic('eye')}</button></div></div>
    <label class="rem"><input type="checkbox" id="lgR" checked> تذكرني على هذا الجهاز</label>
    <button class="btn grad lg blk">تسجيل الدخول</button><div class="lg-err" id="lgE">${err || ''}</div></form></div>
-  <div class="lg-ft">© ${y} صدى الوتد</div></div>`;
+  <div class="lg-ft">© ${y} صدى الوتد<span class="lg-by" dir="ltr">by <b>Ali Malik</b></span></div></div>`;
   $('#lgF').onsubmit = async e => { e.preventDefault(); const u = $('#lgU').value.trim().toLowerCase(), p = $('#lgP').value, btn = $('#lgF .btn'); if (!u || !p) return;
     btn.disabled = true; btn.textContent = 'جار التحقق…';
     try { await AUTH.setPersistence($('#lgR').checked ? firebase.auth.Auth.Persistence.LOCAL : firebase.auth.Auth.Persistence.SESSION); await AUTH.signInWithEmailAndPassword(emailOf(u), p); }
