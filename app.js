@@ -36,7 +36,7 @@ const monthKey = t => dayKey(t).slice(0, 7);
 const isRange = k => String(k).length > 7;
 function perRange(k) { const p = s => s.split('-').map(Number); if (!isRange(k)) { const [Y, M] = p(k); return [new Date(Y, M - 1, 1).getTime(), new Date(Y, M, 1).getTime()]; }
   const [a, b] = k.split('~'), [y1, m1, d1] = p(a), [y2, m2, d2] = p(b); return [new Date(y1, m1 - 1, d1).getTime(), new Date(y2, m2 - 1, d2 + 1).getTime()]; }
-const inPer = (ts, k) => { if (!ts) return false; if (!isRange(k)) return monthKey(ts) === k; const [s, e] = perRange(k); return ts >= s && ts < e; };
+const inPer = (ts, k) => { if (!k) return true; if (!ts) return false; if (!isRange(k)) return monthKey(ts) === k; const [s, e] = perRange(k); return ts >= s && ts < e; };
 const perDayIn = (day, k) => isRange(k) ? day >= k.slice(0, 10) && day <= k.slice(11) : day.slice(0, 7) === k;
 function perName(k) { if (!isRange(k)) { const [Y, M] = k.split('-').map(Number); return `${MON[M - 1]} ${Y}`; } const f = s => `${+s.slice(8)}/${+s.slice(5, 7)}/${s.slice(0, 4)}`; return k.slice(0, 10) === k.slice(11) ? `يوم ${f(k.slice(0, 10))}` : `من ${f(k.slice(0, 10))} إلى ${f(k.slice(11))}`; }
 /* أيام الدوام المكافئة = ساعات العمل ÷ ساعات الشفت */
@@ -49,11 +49,11 @@ const shortEq = s => s.shiftMin > 0 ? String(Math.round(s.shortMin / s.shiftMin 
 const PERC = new Set();
 function perOpts() { const D = 864e5, n = Date.now(), t = dayKey(n), y = dayKey(n - D), O = [[t + '~' + t, 'اليوم'], [y + '~' + y, 'أمس'], [dayKey(n - 6 * D) + '~' + t, 'آخر 7 أيام'], [dayKey(n - 29 * D) + '~' + t, 'آخر 30 يوم']];
   for (let i = 0; i < 12; i++) { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - i); const k = monthKey(x.getTime()); O.push([k, `${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}`]); } return O; }
-function perPick(id, val) { const t = dayKey(Date.now()), O = perOpts(), cus = PERC.has(id) || !O.some(o => o[0] === val), r = isRange(val) ? val : (([a, b]) => dayKey(a) + '~' + dayKey(Math.min(b - 1, Date.now())))(perRange(val));
-  const Q = O.slice(0, 3);
-  return `<span class="perp" id="${id}"><span class="chips perq">${Q.map(([v, n]) => `<button type="button" class="chip ${!cus && v === val ? 'on' : ''}" data-pq="${v}">${n}</button>`).join('')}</span><select class="inp">${O.map(([v, n]) => `<option value="${v}" ${!cus && v === val ? 'selected' : ''}>${n}</option>`).join('')}<option value="cus" ${cus ? 'selected' : ''}>فترة مخصصة</option></select>${cus ? `<label>من<input class="inp num" type="date" value="${r.slice(0, 10)}" max="${t}"></label><label>إلى<input class="inp num" type="date" value="${r.slice(11)}" max="${t}"></label>` : ''}</span>`; }
+function perPick(id, val, all) { const t = dayKey(Date.now()), O = (all ? [['', 'الكل']] : []).concat(perOpts()), cus = PERC.has(id) || !O.some(o => o[0] === val), r = cus ? (isRange(val) ? val : (([a, b]) => dayKey(a) + '~' + dayKey(Math.min(b - 1, Date.now())))(perRange(val || monthKey(Date.now())))) : '', Q = O.slice(0, all ? 4 : 3);
+  return `<span class="perp" id="${id}"><span class="chips perq">${Q.map(([v, n]) => `<button type="button" class="chip ${!cus && v === val ? 'on' : ''}" data-pq="${v}">${n}</button>`).join('')}<button type="button" class="chip ${cus ? 'on' : ''}" data-pq="cus">${ic('clock')}مخصص</button></span><select class="inp">${O.map(([v, n]) => `<option value="${v}" ${!cus && v === val ? 'selected' : ''}>${n}</option>`).join('')}<option value="cus" ${cus ? 'selected' : ''}>فترة مخصصة</option></select>${cus ? `<span class="per-r"><label>من<input class="inp num" type="date" value="${r.slice(0, 10)}" max="${t}"></label><label>إلى<input class="inp num" type="date" value="${r.slice(11)}" max="${t}"></label></span>` : ''}</span>`; }
 function perBind(root, id, cb) { const w = root.querySelector('#' + id); if (!w) return; const sel = w.querySelector('select'), [F, T] = w.querySelectorAll('input[type=date]');
-  w.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => { PERC.delete(id); cb(b.dataset.pq); });
+  const pick = v => { if (v === 'cus') { PERC.add(id); const t = dayKey(Date.now()); return cb(t.slice(0, 8) + '01~' + t); } PERC.delete(id); cb(v); };
+  w.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => pick(b.dataset.pq));
   sel.onchange = () => { const v = sel.value; if (v === 'cus') { PERC.add(id); const t = dayKey(Date.now()); return cb(t.slice(0, 8) + '01~' + t); } PERC.delete(id); cb(v); };
   if (F) { const set = () => { let a = F.value, b = T.value; if (!a || !b) return; if (a > b) [a, b] = [b, a]; cb(a + '~' + b); }; F.onchange = set; T.onchange = set; } }
 function techStats(tid, mk = monthKey(Date.now())) {

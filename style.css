@@ -760,3 +760,5 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .at-q{display:flex;gap:6px}
 .perq{display:flex;gap:6px;flex-wrap:nowrap}.perq .chip{height:36px}
 .lg-h{flex-wrap:wrap;gap:10px}
+.per-r{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}.perq .chip .ic{width:14px;height:14px}.flt-p{padding-top:10px}.mv-h{flex-wrap:wrap;gap:10px}
+.perq{flex-wrap:wrap}.perq .chip{white-space:nowrap}

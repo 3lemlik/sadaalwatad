@@ -1,5 +1,5 @@
 /* ===== واجهة المكتب والإدارة ===== */
-let PG = 'dash', TF = { st: 'active', q: '', tech: '' };
+let PG = 'dash', TF = { st: 'active', q: '', tech: '', p: '' };
 const isAdmin = () => ME && ME.role === 'admin';
 /* حالة اتصال الفني: متصل إذا وصلت إشارته خلال آخر 3 دقائق والتطبيق ظاهر عنده */
 /* on: التطبيق مفتوح وإشارته حديثة · bg: خرج الفني إلى الشاشة الرئيسية دون إغلاق · off: انقطعت الإشارة أو سجل خروجه */
@@ -49,12 +49,13 @@ function pTickets(el) { const all = DB.tickets.slice().sort((a, b) => b.at - a.a
   const cnt = { active: all.filter(t => t.status !== 'closed').length, open: all.filter(t => t.status === 'open').length, prog: all.filter(t => t.status === 'prog').length, res: all.filter(t => t.status === 'res').length, closed: all.filter(t => t.status === 'closed').length, all: all.length, rep: all.filter(t => repeats(t.sub, t.id).length).length, post: all.filter(isPost).length };
   const skey = t => norm(t.sub.phone) || norm(t.sub.user) || norm(t.sub.serial) || norm(t.sub.name);
   let L = all.filter(t => TF.st === 'all' ? true : TF.st === 'active' ? t.status !== 'closed' : TF.st === 'rep' ? repeats(t.sub, t.id).length > 0 : TF.st === 'post' ? isPost(t) : t.status === TF.st);
-  if (TF.st === 'rep') L.sort((a, b) => skey(a).localeCompare(skey(b)) || b.at - a.at); if (TF.tech) L = L.filter(t => t.techId === TF.tech);
+  if (TF.st === 'rep') L.sort((a, b) => skey(a).localeCompare(skey(b)) || b.at - a.at); if (TF.tech) L = L.filter(t => t.techId === TF.tech); if (TF.p) L = L.filter(t => inPer(t.at, TF.p));
   if (q) L = L.filter(t => [t.no, t.sub.name, t.sub.phone, t.sub.user, t.sub.serial, t.sub.area].some(x => norm(x).includes(q)));
   el.innerHTML = `<div class="ph"><div><h2>التذاكر</h2></div><span class="sp"></span><button class="btn sec" data-act="csv">${ic('dl')}تصدير</button><button class="btn grad" data-act="newt">${ic('plus')}تذكرة جديدة</button></div>
   <div class="card"><div class="flt">${[['active', 'النشطة'], ['open', 'مفتوحة'], ['prog', 'قيد العمل'], ['res', 'بانتظار التأكيد'], ['closed', 'مغلقة'], ['all', 'الكل'], ['rep', 'المكررة'], ['post', 'المؤجلة']].map(([k, n]) => `<button class="chip ${TF.st === k ? 'on' : ''} ${k === 'rep' ? 'rep' : k === 'post' ? 'pc' : ''}" data-tst="${k}">${n} <span class="n num">${cnt[k]}</span></button>`).join('')}
    <span style="flex:1"></span><select class="inp" id="tfT" style="width:auto;height:34px;font-size:13px"><option value="">كل الفنيين</option>${techs().map(u => `<option value="${u.id}" ${TF.tech === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
-   <input class="inp" id="tfQ" placeholder="بحث…" value="${esc(TF.q)}" style="width:200px;height:34px;font-size:13px"></div>${tTable(L)}</div>`;
+   <input class="inp" id="tfQ" placeholder="بحث…" value="${esc(TF.q)}" style="width:200px;height:34px;font-size:13px"></div><div class="flt flt-p">${perPick('tfP', TF.p, true)}</div>${tTable(L)}</div>`;
+  perBind(el, 'tfP', v => { TF.p = v; pTickets(el); });
   $('#tfT').onchange = e => { TF.tech = e.target.value; pTickets(el); }; $('#tfQ').oninput = e => { TF.q = e.target.value; clearTimeout(pTickets.t); pTickets.t = setTimeout(() => { pTickets(el); const i = $('#tfQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); }; }
 
 /* فتح تذكرة */
