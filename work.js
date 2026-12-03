@@ -31,8 +31,8 @@ function callSheet(pre) { let PICK = null, dir = 'in', res = 'solved';
 /* صفحة سجل أعمال الموظفين */
 let WKF = 'all', WKU = '', WKD = '';
 function pWork(el) { const today = dayKey(Date.now()), mk = monthKey(Date.now()), D = WKD || today;
-  const S = staffUsers().map(u => { const C = DB.calls.filter(c => c.by === u.id), Ct = C.filter(c => dayKey(c.at) === today), Cm = C.filter(c => monthKey(c.at) === mk);
-    return { u, today: Ct.length, month: Cm.length, solved: Cm.filter(c => c.result === 'solved').length, tk: Cm.filter(c => c.result === 'ticket').length, follow: C.filter(c => c.result === 'follow' && !c.done).length, closed: DB.tickets.filter(t => t.closedBy === u.id && t.closedAt && monthKey(t.closedAt) === mk).length, opened: DB.tickets.filter(t => t.by === u.id && monthKey(t.at) === mk).length }; }).sort((a, b) => b.month - a.month);
+  const S = staffUsers().map(u => { const C = DB.calls.filter(c => c.by === u.id), Ct = C.filter(c => dayKey(c.at) === today), Cm = C.filter(c => inPer(c.at, mk));
+    return { u, today: Ct.length, month: Cm.length, solved: Cm.filter(c => c.result === 'solved').length, tk: Cm.filter(c => c.result === 'ticket').length, follow: C.filter(c => c.result === 'follow' && !c.done).length, closed: DB.tickets.filter(t => t.closedBy === u.id && t.closedAt && inPer(t.closedAt, mk)).length, opened: DB.tickets.filter(t => t.by === u.id && inPer(t.at, mk)).length }; }).sort((a, b) => b.month - a.month);
   const L = DB.calls.filter(c => (WKF === 'all' || (WKF === 'follow' ? c.result === 'follow' && !c.done : c.result === WKF)) && (!WKU || c.by === WKU) && (WKF === 'follow' || dayKey(c.at) === D)).sort((a, b) => b.at - a.at);
   const T = DB.calls.filter(c => dayKey(c.at) === today), pend = DB.calls.filter(c => c.result === 'follow' && !c.done).length;
   el.innerHTML = `<div class="ph"><div><h2>سجل أعمال الموظفين</h2><p>كل اتصال يسجله موظف المكتب ونتيجته، ليعرف المدير سير العمل وإنجاز كل موظف.</p></div><span class="sp"></span><button class="btn grad" data-act="call">${ic('call')}تسجيل عمل</button></div>
@@ -50,7 +50,7 @@ async function callDone(id) { const c = DB.calls.find(x => x.id === id); if (!c)
 const callsOf = sid => DB.calls.filter(c => c.sub && c.sub.sid === sid).sort((a, b) => b.at - a.at);
 
 /* تقرير أعمال الموظفين */
-function workRep(mk) { const [Y, M] = mk.split('-').map(Number), C = DB.calls.filter(c => monthKey(c.at) === mk);
-  return { title: 'سجل أعمال الموظفين', period: `${MON[M - 1]} ${Y}`, sum: [['الأعمال المسجلة', C.length], ['حل بالاتصال', C.filter(c => c.result === 'solved').length], ['تذاكر من اتصالات', C.filter(c => c.result === 'ticket').length], ['متابعات', C.filter(c => c.result === 'follow').length]],
+function workRep(mk) { const [Y, M] = mk.split('-').map(Number), C = DB.calls.filter(c => inPer(c.at, mk));
+  return { title: 'سجل أعمال الموظفين', period: perName(mk), sum: [['الأعمال المسجلة', C.length], ['حل بالاتصال', C.filter(c => c.result === 'solved').length], ['تذاكر من اتصالات', C.filter(c => c.result === 'ticket').length], ['متابعات', C.filter(c => c.result === 'follow').length]],
     cols: ['الموظف', 'الأعمال', 'حل بالاتصال', 'تذاكر من اتصالات', 'متابعات', 'تذاكر فتحها', 'تذاكر أغلقها'],
-    rows: staffUsers().map(u => { const X = C.filter(c => c.by === u.id); return [u.name, X.length, X.filter(c => c.result === 'solved').length, X.filter(c => c.result === 'ticket').length, X.filter(c => c.result === 'follow').length, DB.tickets.filter(t => t.by === u.id && monthKey(t.at) === mk).length, DB.tickets.filter(t => t.closedBy === u.id && t.closedAt && monthKey(t.closedAt) === mk).length]; }) }; }
+    rows: staffUsers().map(u => { const X = C.filter(c => c.by === u.id); return [u.name, X.length, X.filter(c => c.result === 'solved').length, X.filter(c => c.result === 'ticket').length, X.filter(c => c.result === 'follow').length, DB.tickets.filter(t => t.by === u.id && inPer(t.at, mk)).length, DB.tickets.filter(t => t.closedBy === u.id && t.closedAt && inPer(t.closedAt, mk)).length]; }) }; }

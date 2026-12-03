@@ -123,8 +123,8 @@ async function matDel(id) { const x = MAT(id); const used = DB.mov.some(v => v.m
   DB.settings.mats = used ? flatMats().map(o => o.id === id ? { ...o, hidden: true } : o) : flatMats().filter(o => o.id !== id); logA(`حذف المادة ${x.name}`); save(); toast('حذفت المادة', 'ok'); renderDesk(); }
 
 /* تقرير المواد */
-function matsRep(mk) { const M = ITEMS(), [Y, Mo] = mk.split('-').map(Number), inM = v => monthKey(v.at) === mk, P = DB.mov.filter(inM);
-  return { title: 'صرف المواد والعهدة', period: `${MON[Mo - 1]} ${Y}`, sum: M.slice(0, 2).map(x => [`${x.name} مصروف`, nf(P.filter(v => v.mat === x.id && v.kind === 'use').reduce((a, v) => a + v.qty, 0)) + ' ' + x.unit]).concat([['حركات الشهر', P.length], ['تذاكر بمواد', new Set(P.filter(v => v.kind === 'use').map(v => v.tk)).size]]),
+function matsRep(mk) { const M = ITEMS(), [Y, Mo] = mk.split('-').map(Number), inM = v => inPer(v.at, mk), P = DB.mov.filter(inM);
+  return { title: 'صرف المواد والعهدة', period: perName(mk), sum: M.slice(0, 2).map(x => [`${x.name} مصروف`, nf(P.filter(v => v.mat === x.id && v.kind === 'use').reduce((a, v) => a + v.qty, 0)) + ' ' + x.unit]).concat([['حركات الشهر', P.length], ['تذاكر بمواد', new Set(P.filter(v => v.kind === 'use').map(v => v.tk)).size]]),
     cols: ['الفني', ...M.flatMap(x => [`${x.name} مستلم`, `${x.name} مصروف`, `${x.name} الرصيد`])],
     rows: techs().map(u => [u.name, ...M.flatMap(x => { const q = k => nf(P.filter(v => v.tid === u.id && v.mat === x.id && v.kind === k).reduce((a, v) => a + v.qty, 0)); return [q('give'), q('use'), nf(bal(u.id, x.id))]; })]) }; }
 

@@ -34,7 +34,7 @@ function pDash(el) { const T = DB.tickets, today = dayKey(Date.now()), open = T.
   el.innerHTML = `<div class="hero"><div><h2>${greet}، ${esc(ME.name.split(' ')[0])}</h2><p>${open.length + prog.length ? `لديك <b class="num">${open.length + prog.length}</b> تذكرة قيد المتابعة، و<b class="num">${res.length}</b> بانتظار تأكيد الإغلاق.` : 'لا توجد تذاكر مفتوحة حاليا.'}</p></div><span class="sp"></span><button class="btn" data-act="newt">${ic('plus')}فتح تذكرة</button></div>
   <div class="kpis"><div class="card kpi k1" data-kpi="open" role="button" tabindex="0"><div class="t">تذاكر مفتوحة${ic('tk')}</div><b class="num">${open.length}</b><small>${T.filter(t => t.status === 'open' && !t.techId).length} بدون فني مسند</small></div>
    <div class="card kpi k2" data-kpi="prog" role="button" tabindex="0"><div class="t">قيد العمل${ic('clock')}</div><b class="num">${prog.length}</b><small>${res.length} بانتظار التأكيد</small></div>
-   <div class="card kpi k3" data-kpi="closed" role="button" tabindex="0"><div class="t">أغلقت اليوم${ic('ck')}</div><b class="num">${closedToday}</b><small>${T.filter(t => t.closedAt && monthKey(t.closedAt) === mk).length} خلال هذا الشهر</small></div>
+   <div class="card kpi k3" data-kpi="closed" role="button" tabindex="0"><div class="t">أغلقت اليوم${ic('ck')}</div><b class="num">${closedToday}</b><small>${T.filter(t => t.closedAt && inPer(t.closedAt, mk)).length} خلال هذا الشهر</small></div>
    <div class="card kpi k4" data-kpi="duty" role="button" tabindex="0"><div class="t">فنيون في الدوام${ic('users')}</div><b class="num">${onDuty.length}<small style="font-size:15px"> / ${techs().length}</small></b><small>${onDuty.map(u => esc(u.name.split(' ')[0])).join('، ') || 'لا أحد حاليا'}</small></div></div>
   <div class="cols"><div class="card"><div class="card-h"><h3>تذاكر تحتاج متابعة</h3>${T.filter(isPost).length ? `<button class="bdg pst" data-allpost>${ic('clock')}مؤجلة <span class="num">${T.filter(isPost).length}</span></button>` : ''}<span class="sp"></span><button class="btn sec sm" data-pg="tickets">عرض الكل</button></div>${tTable([...res, ...prog, ...open].slice(0, 7), true)}</div>
    <div style="display:flex;flex-direction:column;gap:18px">${pend.length ? `<div class="card"><div class="card-h"><h3>تنبيهات الحضور</h3><span class="bdg urg num">${pend.length}</span></div>${pend.map(alertRow).join('')}</div>` : ''}
@@ -126,10 +126,10 @@ let TECHM = monthKey(Date.now());
 function assignAt(t, tid) { const n = U(tid).name; let at = t.at; t.updates.forEach(u => { if (u.kind === 'sys' && n && noH(u.text).includes(noH(n)) && /إسناد|أسندت|استلم/.test(noH(u.text))) at = u.at; }); return at; }
 function resAt(t, tid) { const r = t.updates.find(u => u.kind === 'res' && u.by === tid); return r ? r.at : t.closedAt || null; }
 function perf(mk) {
-  const R = techs().map(u => { const s = techStats(u.id, mk), done = DB.tickets.filter(t => t.techId === u.id && t.status === 'closed' && !t.noCount && t.closedAt && monthKey(t.closedAt) === mk);
+  const R = techs().map(u => { const s = techStats(u.id, mk), done = DB.tickets.filter(t => t.techId === u.id && t.status === 'closed' && !t.noCount && t.closedAt && inPer(t.closedAt, mk));
     const times = done.map(t => { const r = resAt(t, u.id); return r ? r - assignAt(t, u.id) : null; }).filter(x => x && x > 0), avg = times.length ? times.reduce((a, b) => a + b, 0) / times.length : 0;
-    const reop = DB.tickets.filter(t => t.techId === u.id && t.updates.some(x => x.kind === 'sys' && noH(x.text).startsWith('أعيدت التذكرة') && monthKey(x.at) === mk)).length;
-    const all = DB.tickets.filter(t => t.techId === u.id && (monthKey(t.at) === mk || (t.closedAt && monthKey(t.closedAt) === mk)));
+    const reop = DB.tickets.filter(t => t.techId === u.id && t.updates.some(x => x.kind === 'sys' && noH(x.text).startsWith('أعيدت التذكرة') && inPer(x.at, mk))).length;
+    const all = DB.tickets.filter(t => t.techId === u.id && (inPer(t.at, mk) || (t.closedAt && inPer(t.closedAt, mk))));
     return { u, s, done: done.length, avg, reop, all }; });
   const maxN = Math.max(1, ...R.map(r => r.s.net)), avgs = R.filter(r => r.avg).map(r => r.avg), best = avgs.length ? Math.min(...avgs) : 0;
   R.forEach(r => { const vol = r.s.net / maxN * 50, spd = r.avg ? best / r.avg * 30 : 0, bad = r.reop + r.s.ded, q = r.done ? Math.max(0, 1 - bad / r.done) * 20 : 0;
@@ -381,19 +381,20 @@ document.addEventListener('change', async e => { if (e.target.id !== 'rsF') retu
 let BKNOTE = false; setInterval(() => { if (BKNOTE || !ME || ME.role !== 'admin' || !STORE.knownSet) return; BKNOTE = true; const lb = DB.settings.lastBackup; if (!lb || Date.now() - lb.at > 7 * 864e5) toast(lb ? `مر ${Math.floor((Date.now() - lb.at) / 864e5)} يوم على آخر نسخة احتياطية` : 'لم تؤخذ نسخة احتياطية بعد، من الإعدادات', 'warn'); }, 8000);
 
 /* ===== التقارير: معاينة وتصدير PDF و Excel ===== */
-function attRows(mk, tid) { const today = dayKey(Date.now()), [Y, M] = mk.split('-').map(Number), last = mk === today.slice(0, 7) ? +today.slice(8) : new Date(Y, M, 0).getDate(), L = [];
+function attRows(mk, tid) { const today = dayKey(Date.now()), [s0, e0] = perRange(mk), days = [], L = [];
+  for (let t = e0 - 432e5; t >= s0; t -= 864e5) { const d = dayKey(t); if (d <= today && !days.includes(d)) days.push(d); }
   techs().filter(u => !tid || u.id === tid).forEach(u => { const sh = u.shift || { start: '09:00', end: '17:00' }, [h, mi] = sh.start.split(':').map(Number);
-    for (let d = last; d >= 1; d--) { const day = `${mk}-${String(d).padStart(2, '0')}`, dt = new Date(Y, M - 1, d), a = DB.att.find(x => x.tid === u.id && x.day === day), ab = DB.alerts.find(x => x.tid === u.id && x.status === 'absent' && dayKey(x.at) === day);
+    for (const day of days) { const dt = new Date(day + 'T12:00'), a = DB.att.find(x => x.tid === u.id && x.day === day), ab = DB.alerts.find(x => x.tid === u.id && x.status === 'absent' && dayKey(x.at) === day);
       if (!a && !ab && (dt.getDay() === 5 || day === today)) continue;
       const late = a && a.in && new Date(a.in.at).getHours() * 60 + new Date(a.in.at).getMinutes() > h * 60 + mi + 10;
       L.push({ day, u, a, ab, st: ab ? 'غياب' : !a ? 'لم يسجل حضورا' : late ? 'حاضر متأخر' : 'حاضر' }); } });
   return L.sort((x, y) => y.day.localeCompare(x.day) || x.u.name.localeCompare(y.u.name, 'ar')); }
 const plain = s => noH(String(s ?? '')).replace(/[\u2066-\u2069]/g, '');
-function repData(kind, mk) { const [Y, M] = mk.split('-').map(Number), period = `${MON[M - 1]} ${Y}`; if (kind === 'mats') return matsRep(mk); if (kind === 'work') return workRep(mk);
-  if (kind === 'tickets') { const T = DB.tickets.filter(t => monthKey(t.at) === mk).sort((a, b) => a.no - b.no);
+function repData(kind, mk) { const period = perName(mk); if (kind === 'mats') return matsRep(mk); if (kind === 'work') return workRep(mk);
+  if (kind === 'tickets') { const T = DB.tickets.filter(t => inPer(t.at, mk)).sort((a, b) => a.no - b.no);
     return { title: 'سجل التذاكر', period, sum: [['عدد التذاكر', T.length], ['مغلقة', T.filter(t => t.status === 'closed').length], ['نشطة', T.filter(t => t.status !== 'closed').length], ['مكررة', T.filter(t => repeats(t.sub, t.id).length).length]],
       cols: ['الرقم', 'التاريخ', 'المشترك', 'الهاتف', 'المنطقة', 'العطل', 'الفني', 'الحالة', 'مدة الإنجاز', 'المواد'],
-      rows: T.map(t => { const ra = t.techId ? resAt(t, t.techId) : null, took = t.status === 'closed' && ra ? ra - assignAt(t, t.techId) : 0; return [t.no, `${new Date(t.at).getDate()}/${M} ${plain(hm(t.at))}`, t.sub.name, t.sub.phone, t.sub.area, t.type, t.techId ? U(t.techId).name : 'غير مسندة', STATUS[t.status][0], took > 0 ? plain(durTxt(took)) : '—', matsLine(t) || '—']; }) }; }
+      rows: T.map(t => { const ra = t.techId ? resAt(t, t.techId) : null, took = t.status === 'closed' && ra ? ra - assignAt(t, t.techId) : 0; return [t.no, `${new Date(t.at).getDate()}/${new Date(t.at).getMonth() + 1} ${plain(hm(t.at))}`, t.sub.name, t.sub.phone, t.sub.area, t.type, t.techId ? U(t.techId).name : 'غير مسندة', STATUS[t.status][0], took > 0 ? plain(durTxt(took)) : '—', matsLine(t) || '—']; }) }; }
   if (kind === 'att') { const L = attRows(mk); return { title: 'سجل الحضور والغياب', period, sum: [['حضور', L.filter(r => r.st.startsWith('حاضر')).length], ['تأخير', L.filter(r => r.st === 'حاضر متأخر').length], ['غياب', L.filter(r => r.st === 'غياب').length], ['بلا تسجيل', L.filter(r => r.st === 'لم يسجل حضورا').length]],
       cols: ['التاريخ', 'اليوم', 'الفني', 'الحضور', 'الانصراف', 'المدة', 'الحالة'],
       rows: L.map(r => [`${r.day.slice(8)}/${r.day.slice(5, 7)}`, DAYS[new Date(r.day).getDay()], r.u.name, r.a && r.a.in ? plain(hm(r.a.in.at)) : '—', r.a && r.a.out ? plain(hm(r.a.out.at)) : '—', r.a && r.a.in ? plain(durTxt(attDur(r.a))) : '—', r.st]) }; }
@@ -405,13 +406,13 @@ function repPaper(d) { return `<div class="paper" id="paper"><header class="pp-h
   <div class="pp-s">${d.sum.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
   <table class="pp-tb"><thead><tr>${d.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${d.rows.length ? d.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${d.cols.length}" class="pp-e">لا توجد بيانات لهذه الفترة</td></tr>`}</tbody></table>
   <footer class="pp-f"><span>أُنشئ بواسطة ${esc(ME.name)} · ${plain(dfmt(Date.now()))}</span><span>نظام صدى الوتد لإدارة الصيانة</span></footer></div>`; }
-let REPK = 'techs';
-function repView(kind) { REPK = kind || REPK; const months = []; for (let i = 0; i < 12; i++) { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - i); months.push(monthKey(x.getTime())); }
+let REPK = 'techs', REPP = '';
+function repView(kind) { REPK = kind || REPK; REPP = REPM; const td = dayKey(Date.now()); const months = []; for (let i = 0; i < 12; i++) { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - i); months.push(monthKey(x.getTime())); }
   document.querySelectorAll('.repm').forEach(x => x.remove());
   const m = document.createElement('div'); m.className = 'mdl repm';
-  const draw = () => { const d = repData(REPK, REPM); m.querySelector('.rp-body').innerHTML = repPaper(d); m._d = d; };
+  const draw = () => { const d = repData(REPK, REPP); m.querySelector('.rp-body').innerHTML = repPaper(d); m._d = d; };
   m.innerHTML = `<div class="mbox wide rp-box"><div class="mh"><h3>معاينة التقرير</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div>
-    <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب'], ['mats', 'المواد والعهدة'], ['work', 'أعمال الموظفين']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><select class="inp" id="rpM2">${months.map(k => `<option value="${k}" ${k === REPM ? 'selected' : ''}>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join('')}</select></div>
+    <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب'], ['mats', 'المواد والعهدة'], ['work', 'أعمال الموظفين']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><select class="inp" id="rpM2">${months.map(k => `<option value="${k}" ${k === REPM ? 'selected' : ''}>${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}</option>`).join('')}<option value="cus">فترة مخصصة</option></select><div class="rp-cus" hidden><label>من<input class="inp num" type="date" id="rpF" max="${td}"></label><label>إلى<input class="inp num" type="date" id="rpT" max="${td}"></label><div class="rp-q">${[['اليوم', 0], ['آخر 7 أيام', 6], ['آخر 30 يوم', 29]].map(([n, d]) => `<button class="chip" data-rq="${d}">${n}</button>`).join('')}</div></div></div>
     <div class="rp-body mb"></div>
     <div class="mf"><button class="btn grad" data-pdf>${ic('dl')}تنزيل PDF</button><button class="btn okb" data-xls>${ic('dl')}تنزيل Excel</button><button class="btn sec" data-prt>طباعة</button></div></div>`;
   document.body.appendChild(m); draw();
@@ -420,9 +421,13 @@ function repView(kind) { REPK = kind || REPK; const months = []; for (let i = 0;
     if (e.target.closest('[data-xls]')) return repXlsx(m._d);
     if (e.target.closest('[data-pdf]')) return repPdf(m._d, e.target.closest('[data-pdf]'));
     if (e.target.closest('[data-prt]')) { document.body.classList.add('printing'); window.print(); setTimeout(() => document.body.classList.remove('printing'), 500); } });
-  m.querySelector('#rpM2').onchange = e => { REPM = e.target.value; draw(); }; }
+  const cus = m.querySelector('.rp-cus'), F = m.querySelector('#rpF'), T2 = m.querySelector('#rpT');
+  const setR = () => { let a = F.value, b = T2.value; if (!a || !b) return; if (a > b) { [a, b] = [b, a]; F.value = a; T2.value = b; } REPP = a + '~' + b; m.querySelectorAll('[data-rq]').forEach(x => x.classList.remove('on')); draw(); };
+  F.onchange = setR; T2.onchange = setR;
+  m.querySelectorAll('[data-rq]').forEach(b => b.onclick = () => { T2.value = td; F.value = dayKey(Date.now() - +b.dataset.rq * 864e5); setR(); b.classList.add('on'); });
+  m.querySelector('#rpM2').onchange = e => { const v = e.target.value; if (v === 'cus') { cus.hidden = false; const [s0] = perRange(REPP.slice(0, 7)); F.value = F.value || dayKey(s0); T2.value = T2.value || td; return setR(); } cus.hidden = true; REPP = v; draw(); }; }
 function loadLib(src, g) { return window[g] ? Promise.resolve(window[g]) : new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(window[g]); s.onerror = () => rej(new Error('تعذر تحميل أداة التصدير، تحقق من الاتصال')); document.head.appendChild(s); }); }
-const repName = (d, ext) => `${d.title.replace(/\s+/g, '-')}-${REPM}.${ext}`;
+const repName = (d, ext) => `${d.title.replace(/\s+/g, '-')}-${REPP.replace('~', '_')}.${ext}`;
 async function repXlsx(d) { try { const X = await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js', 'XLSX');
     const aoa = [['صدى الوتد لحلول التقنية والطاقة'], [d.title + ' · ' + d.period], [], ...d.sum.map(([k, v]) => [k, v]), [], d.cols, ...d.rows];
     const ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = d.cols.map((c, i) => ({ wch: Math.max(c.length + 4, ...d.rows.map(r => String(r[i] ?? '').length + 2), 10) }));

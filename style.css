@@ -638,7 +638,7 @@ html[data-theme=dark] #tapp::after{opacity:.14;background:linear-gradient(150deg
 
 /* معاينة التقرير */
 .rp-box{width:min(1100px,100%)}
-.rp-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line)}.rp-bar select{width:auto;height:38px}
+.rp-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 20px;border-bottom:1px solid var(--line)}.rp-bar select{width:auto;height:38px}.rp-cus{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.rp-cus[hidden]{display:none}.rp-cus label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--dim)}.rp-cus input{width:auto;height:38px}.rp-q{display:flex;gap:6px}
 .rp-body{background:var(--card2);padding:18px!important}
 .paper{background:#fff;color:#1F2B3D;max-width:1000px;margin:0 auto;padding:28px 30px;border-radius:6px;box-shadow:0 10px 30px -18px rgba(0,0,0,.35);font-family:Dubai,Almarai,sans-serif;direction:rtl}
 .pp-h{display:flex;align-items:center;gap:12px;padding-bottom:14px;border-bottom:3px solid #0253AC}

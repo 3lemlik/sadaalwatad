@@ -33,15 +33,21 @@ const logA = (text) => { DB.log.unshift({ id: uid() + uid(), at: Date.now(), by:
 
 /* ===== الحسابات ===== */
 const monthKey = t => dayKey(t).slice(0, 7);
+const isRange = k => String(k).length > 7;
+function perRange(k) { const p = s => s.split('-').map(Number); if (!isRange(k)) { const [Y, M] = p(k); return [new Date(Y, M - 1, 1).getTime(), new Date(Y, M, 1).getTime()]; }
+  const [a, b] = k.split('~'), [y1, m1, d1] = p(a), [y2, m2, d2] = p(b); return [new Date(y1, m1 - 1, d1).getTime(), new Date(y2, m2 - 1, d2 + 1).getTime()]; }
+const inPer = (ts, k) => { if (!ts) return false; if (!isRange(k)) return monthKey(ts) === k; const [s, e] = perRange(k); return ts >= s && ts < e; };
+const perDayIn = (day, k) => isRange(k) ? day >= k.slice(0, 10) && day <= k.slice(11) : day.slice(0, 7) === k;
+function perName(k) { if (!isRange(k)) { const [Y, M] = k.split('-').map(Number); return `${MON[M - 1]} ${Y}`; } const f = s => `${+s.slice(8)}/${+s.slice(5, 7)}/${s.slice(0, 4)}`; return k.slice(0, 10) === k.slice(11) ? `يوم ${f(k.slice(0, 10))}` : `من ${f(k.slice(0, 10))} إلى ${f(k.slice(11))}`; }
 function techStats(tid, mk = monthKey(Date.now())) {
-  const T = DB.tickets.filter(t => t.techId === tid), inM = t => monthKey(t.at) === mk;
-  const closed = T.filter(t => t.status === 'closed' && !t.noCount && monthKey(t.closedAt) === mk).length;
-  const visits = T.reduce((a, t) => a + t.updates.filter(u => u.kind === 'arr' && monthKey(u.at) === mk && u.by === tid).length, 0);
-  const ded = DB.ded.filter(d => d.tid === tid && monthKey(d.at) === mk).reduce((a, d) => a + d.n, 0);
-  const A = DB.att.filter(a => a.tid === tid && a.day.slice(0, 7) === mk), u = U(tid), sh = u.shift || { start: '09:00', end: '17:00' };
+  const T = DB.tickets.filter(t => t.techId === tid), inM = t => inPer(t.at, mk);
+  const closed = T.filter(t => t.status === 'closed' && !t.noCount && inPer(t.closedAt, mk)).length;
+  const visits = T.reduce((a, t) => a + t.updates.filter(u => u.kind === 'arr' && inPer(u.at, mk) && u.by === tid).length, 0);
+  const ded = DB.ded.filter(d => d.tid === tid && inPer(d.at, mk)).reduce((a, d) => a + d.n, 0);
+  const A = DB.att.filter(a => a.tid === tid && perDayIn(a.day, mk)), u = U(tid), sh = u.shift || { start: '09:00', end: '17:00' };
   const shiftMin = (() => { const [a, b] = sh.start.split(':').map(Number), [c, d] = sh.end.split(':').map(Number); return (c * 60 + d) - (a * 60 + b); })();
   let work = 0, extra = 0, days = 0, late = 0; A.forEach(a => { if (!a.in) return; days++; const m = attDur(a) / 6e4; work += m; extra += Math.max(0, m - shiftMin); const [h, mi] = sh.start.split(':').map(Number), s = new Date(a.in.at); if (s.getHours() * 60 + s.getMinutes() > h * 60 + mi + 10) late++; });
-  const absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && monthKey(x.at) === mk).length;
+  const absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && inPer(x.at, mk)).length;
   return { closed, visits, ded, net: Math.max(0, closed - ded), open: T.filter(t => t.status !== 'closed').length, workMin: work, extraMin: extra, days, late, absent, shiftMin, newM: T.filter(inM).length };
 }
 function repeats(sub, exceptId) { const d = DB.settings.repeatDays * 864e5, k = norm(sub.phone) || norm(sub.user) || norm(sub.serial);
