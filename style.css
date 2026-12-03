@@ -691,3 +691,4 @@ html[data-theme=dark] #tapp::after{opacity:.14;background:linear-gradient(150deg
 .an-pop{text-align:right}.an-pop .dlg-i{margin-inline:auto;display:grid}.an-pop h3,.an-pop>small{text-align:center;display:block}
 .cnt-b{position:absolute;top:-4px;left:-4px;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--bad);color:#fff;font-size:10.5px;font-style:normal;display:grid;place-items:center;box-shadow:0 0 0 2px var(--card)}
 @media(max-width:600px){.an-g{grid-template-columns:1fr}}
+.mv-sr{margin-top:8px}.mv-sr summary{cursor:pointer;font-size:13px;color:var(--brand);font-weight:700;margin-bottom:6px}
