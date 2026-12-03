@@ -45,6 +45,15 @@ const dayEq = s => { const v = s.shiftMin > 0 ? s.workMin / s.shiftMin : 0; retu
 const dayShort = (a, shiftMin) => !a || !a.in || (!a.out && a.day === dayKey(Date.now())) ? 0 : Math.max(0, shiftMin - attDur(a) / 6e4);
 const hrs = m => (Math.round(m / 6) / 10).toFixed(1);
 const shortEq = s => s.shiftMin > 0 ? String(Math.round(s.shortMin / s.shiftMin * 10) / 10) : '0';
+/* اختيار الفترة: اليوم، أمس، آخر 7 أيام، آخر 12 شهر، أو فترة مخصصة من تاريخ إلى تاريخ */
+const PERC = new Set();
+function perOpts() { const D = 864e5, n = Date.now(), t = dayKey(n), y = dayKey(n - D), O = [[t + '~' + t, 'اليوم'], [y + '~' + y, 'أمس'], [dayKey(n - 6 * D) + '~' + t, 'آخر 7 أيام'], [dayKey(n - 29 * D) + '~' + t, 'آخر 30 يوم']];
+  for (let i = 0; i < 12; i++) { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - i); const k = monthKey(x.getTime()); O.push([k, `${MON[+k.slice(5) - 1]} ${k.slice(0, 4)}`]); } return O; }
+function perPick(id, val) { const t = dayKey(Date.now()), O = perOpts(), cus = PERC.has(id) || !O.some(o => o[0] === val), r = isRange(val) ? val : (([a, b]) => dayKey(a) + '~' + dayKey(Math.min(b - 1, Date.now())))(perRange(val));
+  return `<span class="perp" id="${id}"><select class="inp">${O.map(([v, n]) => `<option value="${v}" ${!cus && v === val ? 'selected' : ''}>${n}</option>`).join('')}<option value="cus" ${cus ? 'selected' : ''}>فترة مخصصة</option></select>${cus ? `<label>من<input class="inp num" type="date" value="${r.slice(0, 10)}" max="${t}"></label><label>إلى<input class="inp num" type="date" value="${r.slice(11)}" max="${t}"></label>` : ''}</span>`; }
+function perBind(root, id, cb) { const w = root.querySelector('#' + id); if (!w) return; const sel = w.querySelector('select'), [F, T] = w.querySelectorAll('input[type=date]');
+  sel.onchange = () => { const v = sel.value; if (v === 'cus') { PERC.add(id); const t = dayKey(Date.now()); return cb(t.slice(0, 8) + '01~' + t); } PERC.delete(id); cb(v); };
+  if (F) { const set = () => { let a = F.value, b = T.value; if (!a || !b) return; if (a > b) [a, b] = [b, a]; cb(a + '~' + b); }; F.onchange = set; T.onchange = set; } }
 function techStats(tid, mk = monthKey(Date.now())) {
   const T = DB.tickets.filter(t => t.techId === tid), inM = t => inPer(t.at, mk);
   const closed = T.filter(t => t.status === 'closed' && !t.noCount && inPer(t.closedAt, mk)).length;

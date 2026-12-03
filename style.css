@@ -755,3 +755,4 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .at-mo th,.at-mo td{padding-inline:8px}.at-mo .at-go{display:none}.at-mo .tech .av{display:none}}
 .wk-ic.tk{background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand)}.wk-ic.tk .ic{width:17px;height:17px}
 .at-cus input{height:40px}
+.perp{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}.perp select{width:auto;height:40px}.perp label{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}.perp input{width:auto;height:40px}.rp-bar .perp select,.rp-bar .perp input{height:38px}
