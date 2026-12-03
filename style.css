@@ -754,3 +754,4 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 @media(max-width:760px){.at-k{grid-template-columns:repeat(2,minmax(0,1fr))}.at-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"av n st" "av t d";gap:6px 12px;padding:12px 14px;align-items:center}.at-row>.av{grid-area:av;align-self:start}.at-n{grid-area:n}.at-st{grid-area:st;justify-self:end}.at-t{grid-area:t;min-width:0;text-align:right;font-size:13px}.at-d{grid-area:d;min-width:0}.at-row>.ic{display:none}
 .at-mo th,.at-mo td{padding-inline:8px}.at-mo .at-go{display:none}.at-mo .tech .av{display:none}}
 .wk-ic.tk{background:color-mix(in srgb,var(--brand) 12%,transparent);color:var(--brand)}.wk-ic.tk .ic{width:17px;height:17px}
+.at-cus input{height:40px}

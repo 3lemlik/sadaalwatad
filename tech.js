@@ -136,7 +136,7 @@ function mySpeed() { const d = new Date(), mk = monthKey(d), pv = monthKey(new D
   return `<div class="card card-b spd"><div class="spd-h"><span class="spd-ic">${ic('clock')}</span><div><b>متوسط سرعة الإنجاز</b><small>من إسناد التذكرة إليك حتى إرسال الحل</small></div></div>
    ${c.avg ? `<div class="spd-v"><b>${durTxt(c.avg)}</b>${lvl ? `<span class="bdg plain" style="background:color-mix(in srgb,${lvl[1]} 14%,transparent);color:${lvl[1]}">${lvl[0]}</span>` : ''}</div>
    ${diff !== null ? `<div class="spd-t" style="color:${diff >= 0 ? 'var(--ok)' : 'var(--bad)'}">${diff >= 0 ? '▲ أسرع' : '▼ أبطأ'} بنسبة <span class="num">${Math.abs(diff)}%</span> من الشهر الماضي (${durTxt(p.avg)})</div>` : ''}
-   <div class="spd-g"><div><small>أسرع تذكرة</small><b>${durTxt(c.fast)}</b></div><div><small>أبطأ تذكرة</small><b>${durTxt(c.slow)}</b></div><div><small>حلت من أول مرة</small><b class="num">${q}%</b></div></div>` : `<p class="hint" style="margin-top:10px">يظهر متوسطك بعد إغلاق أول تذكرة لك هذا الشهر.</p>`}</div>`; }
+   <div class="spd-g"><div><small>أسرع تذكرة</small><b>${durTxt(c.fast)}</b></div><div><small>أبطأ تذكرة</small><b>${durTxt(c.slow)}</b></div><div><small>حلت من أول مرة</small><b class="num">${q}%</b></div></div>` : ``}</div>`; }
 
 /* حركة الانتقال بين الصفحات: تُطبق فقط عند ضغط الفني، لا عند تحديث البيانات */
 new MutationObserver(() => { if (!TANIM) return; const k = TANIM; TANIM = ''; const el = document.querySelector('#tapp .tsheet, #tapp .tpage'); const hd = document.querySelector('#tapp .th h2, #tapp .th p');

@@ -5,7 +5,7 @@ const annTargets = a => (a.aud || []).includes('all') ? techs() : techs().filter
 
 /* صفحة التبليغات (المكتب) */
 function pAnn(el) { const L = DB.ann.slice().sort((a, b) => b.at - a.at);
-  el.innerHTML = `<div class="ph"><div><h2>التبليغات</h2><p>تبليغات رسمية تصل إلى الفنيين، مع معرفة من اطلع عليها.</p></div><span class="sp"></span><button class="btn grad" data-annnew>${ic('plus')}تبليغ جديد</button></div>
+  el.innerHTML = `<div class="ph"><div><h2>التبليغات</h2></div><span class="sp"></span><button class="btn grad" data-annnew>${ic('plus')}تبليغ جديد</button></div>
   ${L.length ? `<div class="an-l">${L.map(a => { const T = annTargets(a), r = T.filter(u => (a.reads || {})[u.id]).length; return `<div class="card an-c ${a.prio === 'imp' ? 'imp' : ''}" data-anv="${a.id}">
     <div class="an-h">${a.prio === 'imp' ? `<span class="bdg urg">${ic('alert')}مهم</span>` : ''}<b>${esc(a.title)}</b><span class="sp"></span><small>${dfmt(a.at)}</small></div>
     <p>${esc(a.body).replace(/\n/g, '<br>')}</p>
