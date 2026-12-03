@@ -127,7 +127,7 @@ function setRoot(html, full) { const r = document.getElementById('root'); if (!f
 /* على الموبايل: لازم يتنصب التطبيق، وما يشتغل داخل المتصفح */
 const UA = navigator.userAgent, IS_IOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), IS_AND = /Android/i.test(UA);
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: minimal-ui)').matches || navigator.standalone === true;
-const needInstall = () => !window.DEMO && (IS_IOS || IS_AND) && !isStandalone();
+const needInstall = () => (IS_IOS || IS_AND) && !isStandalone();
 let BIP = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); BIP = e; if (needInstall()) renderInstall(); });
 addEventListener('appinstalled', () => { BIP = null; if (needInstall()) renderInstall(true); });

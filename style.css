@@ -794,3 +794,4 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 #login.lv-b .lg-theme{position:absolute;top:20px;left:20px}
 @media(max-width:560px){#login.lv-b .lg-box{padding:26px 20px 20px}.lg-wmk{width:340px;left:-80px;bottom:-80px}}
 .lg-by{display:block;margin-top:4px;font-size:12px;letter-spacing:.3px}.lg-by b{color:var(--mute);font-weight:700}
+#login.lv-b{padding-bottom:calc(84px + env(safe-area-inset-bottom))}.lg-ft{bottom:calc(16px + env(safe-area-inset-bottom))}#login.lv-b .lg-theme{z-index:3}@media(max-width:560px){#login.lv-b{padding-top:calc(72px + env(safe-area-inset-top));justify-content:flex-start}#login.lv-b .lg-theme{top:calc(16px + env(safe-area-inset-top))}}
