@@ -31,7 +31,7 @@ function callSheet(pre) { let PICK = null, dir = 'in', res = 'solved';
 /* كل أعمال الموظف: الاتصالات + فتح التذاكر + إغلاقها (التذكرة المفتوحة من اتصال تحسب عملا واحدا) */
 function works() { const st = new Set(staffUsers().map(u => u.id)), W = DB.calls.map(c => ({ k: c.result, at: c.at, by: c.by, c }));
   DB.tickets.forEach(t => { if (t.by && st.has(t.by) && !t.call) W.push({ k: 'open', at: t.at, by: t.by, t });
-    if (t.status === 'closed' && t.closedBy && st.has(t.closedBy) && t.closedAt) W.push({ k: 'close', at: t.closedAt, by: t.closedBy, t }); });
+    const cl = tHist(t).closes.filter(u => st.has(u.by)); if (cl.length) cl.forEach(u => W.push({ k: 'close', at: u.at, by: u.by, t, u })); else if (t.status === 'closed' && t.closedBy && st.has(t.closedBy) && t.closedAt) W.push({ k: 'close', at: t.closedAt, by: t.closedBy, t }); });
   return W; }
 const WK = { solved: ['حل بالاتصال', 'res'], ticket: ['فتح تذكرة من اتصال', 'open'], follow: ['متابعة لاحقا', 'prog'], open: ['فتح تذكرة', 'open'], close: ['أغلق تذكرة', 'res'] };
 const wkIsOpen = w => w.k === 'open' || w.k === 'ticket';
@@ -45,7 +45,7 @@ function pWork(el) { const today = dayKey(Date.now()), P = WKP || today + '~' + 
   const L = W.filter(w => match(w) && (!WKU || w.by === WKU) && (WKF === 'follow' || inPer(w.at, P))).sort((a, b) => b.at - a.at);
   const item = w => { if (w.c) { const c = w.c; return `<div class="wk-i ${c.result}"><div class="wk-t"><span class="wk-ic ${c.dir}">${ic('call')}</span><div class="wk-m"><b>${esc(c.sub.name)}</b><small class="num">${esc(c.sub.phone)}</small></div><span class="bdg plain">${esc(c.reason)}</span><span class="bdg ${CALL_RES[c.result][1]}">${CALL_RES[c.result][0]}${c.result === 'follow' && c.done ? ' · تمت' : ''}</span><span class="sp"></span><span class="wk-by"><b>${esc(U(c.by).name)}</b></span><small class="hint">${dfmt(c.at)}</small></div>
      <p>${esc(c.details)}</p>${c.tk || (c.result === 'follow' && !c.done) || c.note2 ? `<div class="wk-a">${c.tk ? `<button class="av-tk num" data-tk="${c.tk}">التذكرة #${c.tno}</button>` : ''}${c.note2 ? `<small class="hint">المتابعة: ${esc(c.note2)}</small>` : ''}${c.result === 'follow' && !c.done ? `<button class="btn soft sm" data-cdone="${c.id}">${ic('ck')}تمت المتابعة</button>` : ''}</div>` : ''}</div>`; }
-    const t = w.t, op = w.k === 'open', n = op ? t.desc : closeNote(t);
+    const t = w.t, op = w.k === 'open', n = op ? t.desc : w.u ? noH(w.u.text) : closeNote(t);
     return `<div class="wk-i ${op ? 'ticket' : 'solved'}"><div class="wk-t"><span class="wk-ic tk">${ic(op ? 'tk' : 'ck')}</span><div class="wk-m"><b>${esc(t.sub.name)}</b><small class="num">${esc(t.sub.phone || '')}</small></div><span class="bdg plain">${esc(t.type || '')}</span><span class="bdg ${WK[w.k][1]}">${WK[w.k][0]}</span><span class="sp"></span><span class="wk-by"><b>${esc(U(w.by).name)}</b></span><small class="hint">${dfmt(w.at)}</small></div>
      ${n ? `<p>${esc(n)}</p>` : ''}<div class="wk-a"><button class="av-tk num" data-tk="${t.id}">التذكرة #${t.no}</button></div></div>`; };
   el.innerHTML = `<div class="ph"><div><h2>سجل أعمال الموظفين</h2></div><span class="sp"></span>${perPick('wkP', P)}<button class="btn grad" data-act="call">${ic('call')}تسجيل عمل</button></div>

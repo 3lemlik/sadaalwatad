@@ -67,6 +67,16 @@ function techStats(tid, mk = monthKey(Date.now())) {
   const absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && inPer(x.at, mk)).length;
   return { closed, visits, ded, net: Math.max(0, closed - ded), open: T.filter(t => t.status !== 'closed').length, workMin: work, extraMin: extra, shortMin: short, days, late, absent, shiftMin, newM: T.filter(inM).length };
 }
+/* تاريخ التذكرة: وقت العمل الفعلي (بدون الفترات اللي چانت بيها مغلقة) وعدد مرات إعادة فتحها */
+const CLOSE_RE = /^(تم التأكد من حل المشكلة مع المشترك وإغلاق التذكرة|أغلقت التذكرة من المكتب مباشرة)/;
+function tHist(t) { let open = true, start = t.at, dur = 0, reop = 0; const closes = [];
+  (t.updates || []).filter(u => u.kind === 'sys').sort((a, b) => a.at - b.at).forEach(u => { const x = noH(u.text);
+    if (open && CLOSE_RE.test(x)) { dur += u.at - start; open = false; closes.push(u); } else if (!open && x.startsWith('أعيدت التذكرة')) { open = true; start = u.at; reop++; } });
+  if (open) dur += (t.status === 'closed' && t.closedAt ? t.closedAt : Date.now()) - start; else if (t.status !== 'closed') dur += Date.now() - start;
+  return { dur: Math.max(0, dur), reop, closes }; }
+const tDur = t => tHist(t).dur;
+const timesTxt = n => n === 2 ? 'فتحت مرتين' : n <= 10 ? `فتحت ${n} مرات` : `فتحت ${n} مرة`;
+const reopBdg = t => { const r = tHist(t).reop; return r ? `<span class="bdg reop" title="أعيد فتحها بعد الإغلاق">${timesTxt(r + 1)}</span>` : ''; };
 function repeats(sub, exceptId) { const d = DB.settings.repeatDays * 864e5, k = norm(sub.phone) || norm(sub.user) || norm(sub.serial);
   if (!k) return []; return DB.tickets.filter(t => t.id !== exceptId && Date.now() - t.at < d && [norm(t.sub.phone), norm(t.sub.user), norm(t.sub.serial)].some(x => x && (x === norm(sub.phone) || x === norm(sub.user) || x === norm(sub.serial)))).sort((a, b) => b.at - a.at); }
 const norm = s => String(s || '').trim().toLowerCase().replace(/\s+/g, '');

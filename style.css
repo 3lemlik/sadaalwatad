@@ -782,3 +782,4 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .tdh{position:fixed;top:0;left:0;right:0;max-width:520px;margin:0 auto;background:color-mix(in srgb,var(--bg) 96%,transparent);backdrop-filter:none;-webkit-backdrop-filter:none;transform:translate3d(0,0,0);border-bottom:1px solid transparent;z-index:20}.tdh-sp{height:calc(66px + var(--sat))}
 .tdh{background:var(--bg);border-bottom-color:var(--line)}
 .tdur{font-size:13px;font-weight:700;color:var(--ok);white-space:nowrap}.tdur.run{color:var(--warn);font-weight:600}
+.bdg.reop{background:rgba(227,154,18,.13);color:var(--warn);margin-inline-start:6px;gap:4px}.bdg.reop .ic{width:12px;height:12px}
