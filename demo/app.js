@@ -104,7 +104,7 @@ const POSTH = 36e5, postUntil = t => t.postponed ? (t.postponed.until || t.postp
 const isPost = t => !!(t.postponed && t.status !== 'closed' && postUntil(t) > Date.now());
 function sweepPost() { if (!ME) return; let ch = false;
   DB.tickets.forEach(t => { if (!t.postponed || isPost(t)) return; if (ME.role === 'tech' && t.techId !== ME.id) return; const id = 'rp_' + t.postponed.at;
-    if (!t.updates.some(u => u.id === id)) t.updates.push({ id, at: postUntil(t), by: t.techId || ME.id, kind: 'sys', text: 'انتهت مدة التأجيل وأعيد فتح التذكرة تلقائيا' }); delete t.postponed; ch = true; });
+    if (!t.updates.some(u => u.id === id)) t.updates.push({ id, at: postUntil(t), by: t.techId || ME.id, kind: 'sys', text: 'انتهت مدة التأجيل وأعيد فتح التذكرة تلقائيا' }); delete t.postponed; ch = true; if (ME.role === 'tech') toast(`انتهت مدة التأجيل وأعيد فتح التذكرة #${t.no}`, 'warn'); });
   if (ch) save(); }
 setInterval(() => { sweepPost(); }, 30000);
 /* إشعار المكتب عند تأجيل تذكرة جديدة */

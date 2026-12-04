@@ -25,6 +25,7 @@ function pushEvents(ev) { if (!ev.length || !pushCfg().worker) return; const tkb
     else if (e.k === 'pool') notify(e.techs, `تذكرة بانتظار فني #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'reply') { const res = e.u.kind === 'res', by = U(t.by); notify(['@staff'], res ? `حلت التذكرة #${t.no} وتنتظر التأكيد` : `رد الفني على التذكرة #${t.no}`, `${ME.name}: ${noH(e.u.text || '')}`.slice(0, 200), './?tk=' + t.id, 'tk' + t.id); }
     else if (e.k === 'claim') notify(['@staff'], `استلم ${ME.name} التذكرة #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
+    else if (e.k === 'unpost') notify([t.techId], `رجعت إليك التذكرة #${t.no}`, e.auto ? `انتهت مدة التأجيل وأعيد فتحها · ${tkb(t)}` : `استأنفها ${ME.name} · ${tkb(t)}`, './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'cmt') { const c = e.c; if (ME.role === 'tech') notify(['@staff'], `تعليق من ${ME.name} على التذكرة #${c.tno}`, c.text.slice(0, 200), './?tk=' + c.tk, 'cm' + c.tk); else if (c.techId) notify([c.techId], `رد المكتب على التذكرة #${c.tno}`, `${ME.name}: ${c.text}`.slice(0, 200), './?tk=' + c.tk, 'cm' + c.tk); }
     else if (e.k === 'ann') notify(annTargets(e.a).map(u => u.id), e.a.prio === 'imp' ? 'تبليغ مهم' : 'تبليغ جديد', e.a.title, './?ann=1', 'ann');
     else if (e.k === 'low') notify(['@staff'], 'مادة قاربت تنفد', `${MAT(e.mat).name}: بقي ${nf(e.q)} بالمخزن`, './', 'low' + e.mat);
@@ -38,6 +39,7 @@ function pushDiff(col, oldS, o) { if (col === 'cmts') return !oldS && o.by === M
   if (ME.role !== 'tech') {
     if (o.techId && (!old || old.techId !== o.techId)) E.push({ k: 'assign', t: o });
     else if (o.techId && old && ['res', 'closed'].includes(old.status) && ['open', 'prog'].includes(o.status)) { const x = o.updates.filter(u => u.kind === 'sys').pop(); E.push({ k: 'back', t: o, txt: x && noH(x.text) }); }
+    if (o.techId && old && old.postponed && !o.postponed) { const x = (o.updates || []).filter(u => u.kind === 'sys').pop(); E.push({ k: 'unpost', t: o, auto: !!(x && /انتهت مدة التأجيل/.test(x.text)) }); }
     if (!old && !o.techId && typeof dutyTechs === 'function') { const T = dutyTechs().map(u => u.id); if (T.length) E.push({ k: 'pool', t: o, techs: T }); }
   } else if (old) { if (!old.techId && o.techId === ME.id) E.push({ k: 'claim', t: o }); const seen = new Set((old.updates || []).map(u => u.id)); (o.updates || []).filter(u => !seen.has(u.id) && u.by === ME.id && ['upd', 'arr', 'res'].includes(u.kind)).forEach(u => E.push({ k: 'reply', t: o, u }));
     if (o.postponed && (!old.postponed || old.postponed.at !== o.postponed.at)) E.push({ k: 'reply', t: o, u: { kind: 'upd', text: 'أجل التذكرة: ' + (o.postponed.reason || '') } }); }
