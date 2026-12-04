@@ -852,3 +852,11 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 @media print{body.printing *{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.printing .paper{border-radius:0}}
 .pres i,.seg i.d{display:none!important}
 .avl-r>i.d{width:3px;height:28px;border-radius:2px}
+/* ===== التعليقات ===== */
+.cmt-l{display:flex;flex-direction:column;gap:8px;max-height:340px;overflow:auto;padding:4px 0}
+.cm{max-width:86%;padding:9px 12px;border-radius:12px;background:var(--card2,var(--panel2));border:1px solid var(--line);align-self:flex-start}
+.cm.me{align-self:flex-end;background:color-mix(in srgb,var(--brand) 9%,transparent);border-color:color-mix(in srgb,var(--brand) 22%,transparent)}
+.cm-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.cm-h b{font-size:13px}.cm-h small{font-size:11px;color:var(--mute)}
+.cm p{margin:4px 0 0;font-size:14px;line-height:1.7;white-space:normal;word-break:break-word}
+.cm-e{margin:4px 0}
+.cmt-f{display:flex;gap:8px;align-items:flex-end;margin-top:10px}.cmt-f .inp{flex:1;min-height:42px;resize:none;line-height:1.5;padding-top:10px}

@@ -25,7 +25,7 @@ const mapUrl = l => `https://maps.google.com/?q=${l.lat},${l.lng}`;
 const STATUS = { open: ['مفتوحة', 'open'], prog: ['قيد العمل', 'prog'], res: ['بانتظار التأكيد', 'res'], closed: ['مغلقة', 'closed'] };
 const FAULT = { device: ['جهاز المشترك', 'i-phone'], router: ['الراوتر', 'i-router'], fiber: ['الكيبل الضوئي', 'i-fiber'], prov: ['المزود', 'i-globe'] };
 const TYPES = ['انقطاع الخدمة', 'بطء الإنترنت', 'ضعف الإشارة', 'تبديل راوتر', 'قطع كيبل', 'نصب جديد', 'نقل خط', 'أخرى'];
-let DB = { presence: {}, pay: [], sale: { items: {} }, mov: [], ann: [], subs: [], calls: [], locreq: [], users: [], tickets: [], att: [], alerts: [], ded: [], log: [], settings: { office: { lat: 0, lng: 0, radius: 150, set: false }, repeatDays: 30, ticketVal: 0 } };
+let DB = { presence: {}, cmts: [], pay: [], sale: { items: {} }, mov: [], ann: [], subs: [], calls: [], locreq: [], users: [], tickets: [], att: [], alerts: [], ded: [], log: [], settings: { office: { lat: 0, lng: 0, radius: 150, set: false }, repeatDays: 30, ticketVal: 0 } };
 const save = () => STORE.save();
 const U = id => DB.users.find(u => u.id === id) || { name: 'غير مسند', id: '' };
 const techs = () => DB.users.filter(u => u.role === 'tech' && !u.off);

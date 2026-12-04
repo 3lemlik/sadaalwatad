@@ -127,6 +127,21 @@ document.addEventListener('click', e => { const a = e.target.closest('a[href*="m
 function ticketMap(t) { const pts = (t.sub && t.sub.loc ? [{ lat: t.sub.loc.lat, lng: t.sub.loc.lng, acc: t.sub.loc.acc, n: '', kind: 'office', label: `<b>موقع المشترك المحفوظ</b>${esc(t.sub.name)}` }] : []).concat(t.updates.filter(u => u.loc).map((u, i) => ({ lat: u.loc.lat, lng: u.loc.lng, acc: u.loc.acc, n: i + 1, kind: u.kind === 'arr' ? 'sub' : 'tech', label: `<b>${esc(u.text)}</b>${esc(U(u.by).name)} · ${dfmt(u.at)}` })));
   if (!pts.length) return toast('لا توجد مواقع مسجلة لهذه التذكرة بعد'); mapView(`مواقع التذكرة #${t.no}`, pts, { office: false, target: t.sub && t.sub.loc ? t.sub.loc : null }); }
 
+/* ===== التعليقات داخل التذكرة: محادثة بين الفني والمكتب مع إشعار للطرف الثاني ===== */
+const CMTD = {};
+const cmtsOf = id => DB.cmts.filter(c => c.tk === id).sort((a, b) => a.at - b.at);
+function cmtList(t) { const L = cmtsOf(t.id); return L.length ? L.map(c => { const mine = c.by === ME.id, u = U(c.by); return `<div class="cm ${mine ? 'me' : ''} ${u.role === 'tech' ? 'tc' : 'of'}"><div class="cm-h"><b>${esc(u.name || '')}</b><small>${u.role === 'tech' ? 'الفني' : 'المكتب'} · ${dfmt(c.at)}</small></div><p>${esc(c.text).replace(/\n/g, '<br>')}</p></div>`; }).join('') : '<p class="hint cm-e">لا توجد تعليقات بعد.</p>'; }
+function cmtBox(t) { const can = ME.role !== 'tech' || t.techId === ME.id;
+  return `<div class="cmt"><div class="sect"><span>التعليقات</span></div><div class="cmt-l" data-cmtk="${t.id}" data-n="${cmtsOf(t.id).length}">${cmtList(t)}</div>
+    ${can ? `<div class="cmt-f"><textarea class="inp" id="cmT" rows="1" placeholder="${ME.role === 'tech' ? 'اكتب تعليقا للمكتب…' : 'اكتب تعليقا للفني…'}" data-cmtd="${t.id}">${esc(CMTD[t.id] || '')}</textarea><button class="btn grad" data-cmt="${t.id}">إرسال</button></div>` : ''}</div>`; }
+function cmtSend(id) { const t = DB.tickets.find(x => x.id === id), el = $('#cmT'); if (!t || !el) return; const v = el.value.trim(); if (!v) return; if (v.length > 1000) return toast('التعليق طويل', 'bad');
+  DB.cmts.push({ id: uid() + uid(), tk: t.id, tno: t.no, techId: t.techId || '', by: ME.id, at: Date.now(), text: v }); CMTD[id] = ''; el.value = ''; save(); cmtRefresh(true); }
+function cmtRefresh(force) { document.querySelectorAll('.cmt-l[data-cmtk]').forEach(l => { const t = DB.tickets.find(x => x.id === l.dataset.cmtk); if (!t) return; const n = cmtsOf(t.id).length; if (!force && +l.dataset.n === n) return; l.dataset.n = n; l.innerHTML = cmtList(t); l.scrollTop = l.scrollHeight; }); }
+setInterval(() => cmtRefresh(false), 2000);
+document.addEventListener('click', e => { const b = e.target.closest('[data-cmt]'); if (b) cmtSend(b.dataset.cmt); });
+document.addEventListener('input', e => { if (e.target.matches('[data-cmtd]')) { CMTD[e.target.dataset.cmtd] = e.target.value; e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.matches('[data-cmtd]') && matchMedia('(pointer:fine)').matches) { e.preventDefault(); cmtSend(e.target.dataset.cmtd); } });
+
 /* ===== صورة موثقة: الختم بالموقع والوقت على الصورة نفسها ===== */
 const LOGO_W = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'mark-d.png'; });
 /* يرسم الختم أسفل الصورة: شريط متدرج، وخط أزرق، وسطور الشركة والتذكرة والوقت والموقع والفني */

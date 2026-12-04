@@ -2,7 +2,7 @@
    البيانات تبقى بنفس شكل DB في الذاكرة، والحفظ يرسل فقط ما تغير. */
 const DOMAIN = 'sadaalwatad.app';
 const emailOf = u => String(u).trim().toLowerCase() + '@' + DOMAIN;
-const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov', 'ann', 'subs', 'calls', 'locreq', 'pay'];
+const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov', 'ann', 'subs', 'calls', 'locreq', 'pay', 'cmts'];
 const DELETABLE = ['tickets', 'ded', 'mov', 'ann', 'subs', 'calls', 'pay'];
 const PHC = {};
 let FBA = null, AUTH = null, FS = null;
@@ -48,6 +48,7 @@ const STORE = {
       this.listen('log', c('log').orderBy('at', 'desc').limit(3000));
       this.listen('mov', c('mov'));
       this.listen('pay', c('pay').where('at', '>=', now - 400 * D));
+      this.listen('cmts', c('cmts').where('at', '>=', now - 400 * D));
       this.listen('subs', c('subs'));
       this.listen('calls', c('calls').where('at', '>=', now - 400 * D));
       this.listen('ann', c('ann').orderBy('at', 'desc').limit(200));
@@ -55,6 +56,7 @@ const STORE = {
       this.unsubs.push(c('presence').onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') delete DB.presence[ch.doc.id]; else DB.presence[ch.doc.id] = ch.doc.data(); }); this.changed(); }, e => this.err(e)));
     } else {
       ['tickets', 'att', 'alerts', 'ded', 'mov', 'pay'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
+      this.listen('cmts', c('cmts').where('techId', '==', me.id));
       this.listen('tickets', c('tickets').where('techId', '==', null), 'pool');
       this.listen('ann', c('ann').where('aud', 'array-contains', 'all'), 'ann-all');
       this.listen('ann', c('ann').where('aud', 'array-contains', me.id), 'ann-me');

@@ -25,11 +25,13 @@ function pushEvents(ev) { if (!ev.length || !pushCfg().worker) return; const tkb
     else if (e.k === 'pool') notify(e.techs, `تذكرة بانتظار فني #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'reply') { const res = e.u.kind === 'res', by = U(t.by); notify(['@staff'], res ? `حلت التذكرة #${t.no} وتنتظر التأكيد` : `رد الفني على التذكرة #${t.no}`, `${ME.name}: ${noH(e.u.text || '')}`.slice(0, 200), './?tk=' + t.id, 'tk' + t.id); }
     else if (e.k === 'claim') notify(['@staff'], `استلم ${ME.name} التذكرة #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
+    else if (e.k === 'cmt') { const c = e.c; if (ME.role === 'tech') notify(['@staff'], `تعليق من ${ME.name} على التذكرة #${c.tno}`, c.text.slice(0, 200), './?tk=' + c.tk, 'cm' + c.tk); else if (c.techId) notify([c.techId], `رد المكتب على التذكرة #${c.tno}`, `${ME.name}: ${c.text}`.slice(0, 200), './?tk=' + c.tk, 'cm' + c.tk); }
     else if (e.k === 'ann') notify(annTargets(e.a).map(u => u.id), e.a.prio === 'imp' ? 'تبليغ مهم' : 'تبليغ جديد', e.a.title, './?ann=1', 'ann');
     else if (e.k === 'low') notify(['@staff'], 'مادة قاربت تنفد', `${MAT(e.mat).name}: بقي ${nf(e.q)} بالمخزن`, './', 'low' + e.mat);
     else if (e.k === 'lr') notify(e.r.techs, 'طلب تسجيل الموقع', 'المكتب يطلب تسجيل موقعك الآن، افتح التطبيق', './?lr=1', 'lr'); }); }
 /* تحليل التغييرات قبل الحفظ */
-function pushDiff(col, oldS, o) { if (col === 'ann') return !oldS && ME.role !== 'tech' ? [{ k: 'ann', a: o }] : [];
+function pushDiff(col, oldS, o) { if (col === 'cmts') return !oldS && o.by === ME.id ? [{ k: 'cmt', c: o }] : [];
+  if (col === 'ann') return !oldS && ME.role !== 'tech' ? [{ k: 'ann', a: o }] : [];
   if (col === 'mov') { if (oldS || o.kind !== 'give' || typeof stock !== 'function') return []; const q = stock(o.mat), mn = lowOf(o.mat); return q + o.qty > mn && q <= mn ? [{ k: 'low', mat: o.mat, q }] : []; }
   if (col === 'locreq') return !oldS && ME.role !== 'tech' ? [{ k: 'lr', r: o }] : [];
   if (col !== 'tickets') return []; const old = oldS ? JSON.parse(oldS) : null, E = [];
