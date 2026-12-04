@@ -46,6 +46,8 @@ const dayEq = s => { const v = s.shiftMin > 0 ? s.workMin / s.shiftMin : 0; retu
 /* نقص ساعات اليوم عن الشفت (لا يحسب يوم اليوم إلا بعد الانصراف) */
 const dayShort = (a, shiftMin) => !a || !a.in || (!a.out && a.day === dayKey(Date.now())) ? 0 : Math.max(0, shiftMin - attDur(a) / 6e4);
 const hrs = m => (Math.round(m / 6) / 10).toFixed(1);
+/* الوقت بالساعات والدقائق بدل الكسور: 5 س 20 د */
+const hmT = m => { m = Math.max(0, Math.round(m || 0)); const h = Math.floor(m / 60), r = m % 60; return !m ? '0' : h ? (r ? `${h} س ${r} د` : `${h} س`) : `${r} د`; };
 const shortEq = s => s.shiftMin > 0 ? String(Math.round(s.shortMin / s.shiftMin * 10) / 10) : '0';
 /* اختيار الفترة: اليوم، أمس، آخر 7 أيام، آخر 12 شهر، أو فترة مخصصة من تاريخ إلى تاريخ */
 const PERC = new Set();
