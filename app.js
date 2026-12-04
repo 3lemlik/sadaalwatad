@@ -58,6 +58,9 @@ function perBind(root, id, cb) { const w = root.querySelector('#' + id); if (!w)
   w.querySelectorAll('[data-pq]').forEach(b => b.onclick = () => pick(b.dataset.pq));
   sel.onchange = () => { const v = sel.value; if (v === 'cus') { PERC.add(id); const t = dayKey(Date.now()); return cb(t.slice(0, 8) + '01~' + t); } PERC.delete(id); cb(v); };
   if (F) { const set = () => { let a = F.value, b = T.value; if (!a || !b) return; if (a > b) [a, b] = [b, a]; cb(a + '~' + b); }; F.onchange = set; T.onchange = set; } }
+/* غياب اليوم: قرار غياب من المكتب، أو بلاغ غياب من الفني ما لم يسجل حضور بنفس اليوم */
+const leaveOf = (tid, day) => DB.alerts.find(x => x.tid === tid && x.type === 'leave' && x.day === day);
+function absOf(tid, day) { const ab = DB.alerts.find(x => x.tid === tid && x.status === 'absent' && dayKey(x.at) === day); if (ab) return ab; const lv = leaveOf(tid, day); if (!lv) return null; const a = DB.att.find(x => x.tid === tid && x.day === day); return a && a.in ? null : lv; }
 function techStats(tid, mk = monthKey(Date.now())) {
   const T = DB.tickets.filter(t => t.techId === tid), inM = t => inPer(t.at, mk);
   const closed = T.filter(t => t.status === 'closed' && !t.noCount && inPer(t.closedAt, mk)).length;
@@ -66,7 +69,7 @@ function techStats(tid, mk = monthKey(Date.now())) {
   const A = DB.att.filter(a => a.tid === tid && perDayIn(a.day, mk)), u = U(tid), sh = u.shift || { start: '09:00', end: '17:00' };
   const shiftMin = (() => { const [a, b] = sh.start.split(':').map(Number), [c, d] = sh.end.split(':').map(Number); return (c * 60 + d) - (a * 60 + b); })();
   let work = 0, extra = 0, short = 0, days = 0, late = 0; A.forEach(a => { if (!a.in) return; days++; const m = attDur(a) / 6e4; work += m; extra += Math.max(0, m - shiftMin); short += dayShort(a, shiftMin); const [h, mi] = sh.start.split(':').map(Number), s = new Date(a.in.at); if (s.getHours() * 60 + s.getMinutes() > h * 60 + mi + 10) late++; });
-  const absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && inPer(x.at, mk)).length;
+  const today = dayKey(Date.now()), absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && inPer(x.at, mk)).length + DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day <= today && perDayIn(x.day, mk) && !DB.alerts.some(y => y.tid === tid && y.status === 'absent' && dayKey(y.at) === x.day) && !(DB.att.find(a => a.tid === tid && a.day === x.day) || {}).in).length;
   return { closed, visits, ded, net: Math.max(0, closed - ded), open: T.filter(t => t.status !== 'closed').length, workMin: work, extraMin: extra, shortMin: short, days, late, absent, shiftMin, newM: T.filter(inM).length };
 }
 /* تاريخ التذكرة: وقت العمل الفعلي (بدون الفترات اللي چانت بيها مغلقة) وعدد مرات إعادة فتحها */

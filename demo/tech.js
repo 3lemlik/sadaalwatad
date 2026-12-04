@@ -6,6 +6,7 @@ function renderTech() { if (TT) return techTicket(TT);
   let body = '';
   if (TP === 'home') body = `<div class="card att-card"><div class="row att-top ${on ? 'on' : ''}"><div style="flex:1"><div class="st">${on ? 'في الدوام منذ ' + hm(a.in.at) : a && a.out ? 'انتهى دوامك اليوم' : 'لم تسجل حضورك بعد'}</div><div class="clk num" id="tClk">${hm(Date.now())}</div></div>
      ${a && a.out ? `<button class="btn lg pch in" data-t="punch">${ic('fp')}تسجيل حضور</button>` : `<button class="btn lg pch ${on ? 'out' : 'in'}" data-t="punch">${ic('fp')}${on ? 'تسجيل الانصراف' : 'تسجيل الحضور'}</button>`}</div>
+     ${!on ? leaveRow() : ''}
      ${LOCBAD && on ? `<div class="warnbox" style="margin-top:12px;background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)">${ic('alert')}<div><b style="color:var(--bad)">خدمة الموقع متوقفة</b><span class="hint">لن يحتسب دوامك حتى تعيد تفعيلها، وقد أبلغت الإدارة.</span></div></div>` : ''}
      <div class="att-steps"><div><b>${t12((ME.shift || {}).start || '09:00')}</b>بداية الدوام</div><div><b>${t12((ME.shift || {}).end || '17:00')}</b>نهاية الدوام</div><div><b class="num">${a && a.in ? durTxt(attDur(a)) : '—'}</b>مدة اليوم</div></div></div>
     ${pushCard('tech')}<div class="stat3 st-ic"><div><i class="si s1">${ic('tk')}</i><b class="num">${act.length}</b><small>تذاكر نشطة</small></div><div><i class="si s2">${ic('ck')}</i><b class="num">${s.net}</b><small>صافي الشهر</small></div><div><i class="si s3">${ic('pin')}</i><b class="num">${s.visits}</b><small>زيارات الشهر</small></div></div>
@@ -55,6 +56,17 @@ async function trkTick(src) { if (!ME || ME.role !== 'tech' || document.hidden |
 /* خروج الفني من منطقة العمل: إشعار واحد للمكتب عند الخروج */
 function zoneAlert(out, at) { const k = 'zout_' + ME.id, was = localStorage.getItem(k) === dayKey(at); if (out && !was) { localStorage.setItem(k, dayKey(at)); const z = DB.settings.zone; DB.log.unshift({ id: uid() + uid(), at, by: ME.id, text: `خرج من ${z.name || 'منطقة العمل'}` }); save();
     if (typeof notify === 'function') notify(['@staff'], 'فني خارج منطقة العمل', `${ME.name} خرج من ${z.name || 'منطقة العمل'} الساعة ${hm(at)}`, './', 'zone'); } else if (!out && was) localStorage.removeItem(k); }
+/* تبليغ الغياب: ينزل بالحضور والانصراف، وينلغي إذا سجل حضور بنفس اليوم */
+function leaveRow() { const today = dayKey(Date.now()), L = DB.alerts.filter(x => x.tid === ME.id && x.type === 'leave' && x.day >= today).sort((a, b) => a.day.localeCompare(b.day));
+  return `<div class="lv-row">${L.length ? `<span class="hint">بلغت عن غياب ${L.map(x => x.day === today ? 'اليوم' : x.day === dayKey(Date.now() + 864e5) ? 'غدا' : `يوم ${x.day.slice(8)}/${x.day.slice(5, 7)}`).join('، ')}</span>` : '<span class="hint">إذا راح تغيب بلغ المكتب من هنا</span>'}<button class="btn sec sm" data-t="leave">${ic('alert')}تبليغ غياب</button></div>`; }
+async function leaveSheet() { const today = dayKey(Date.now()), tom = dayKey(Date.now() + 864e5);
+  const m = modal('تبليغ غياب', `<div class="fld"><label>يوم الغياب</label><div class="seg" id="lvD"><button type="button" data-d="${today}" class="on">اليوم</button><button type="button" data-d="${tom}">غدا</button><button type="button" data-d="x">يوم آخر</button></div><input class="inp num" type="date" id="lvX" min="${today}" value="${tom}" style="display:none;margin-top:8px"></div>
+    <div class="fld"><label>السبب <i>*</i></label><textarea class="inp" id="lvR" rows="3" placeholder="مثال: مراجعة طبية"></textarea></div><p class="hint">إذا سجلت حضورك بنفس اليوم يلغى البلاغ تلقائيا.</p>`, `<button class="btn grad" data-ok>إرسال البلاغ</button><button class="btn sec" data-close>إلغاء</button>`);
+  let D = today; m.querySelector('#lvD').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; m.querySelectorAll('#lvD button').forEach(x => x.classList.toggle('on', x === b)); const x = b.dataset.d === 'x'; m.querySelector('#lvX').style.display = x ? '' : 'none'; D = x ? m.querySelector('#lvX').value : b.dataset.d; };
+  m.querySelector('#lvX').onchange = e => { D = e.target.value; };
+  m.querySelector('[data-ok]').onclick = () => { const r = $('#lvR').value.trim(); if (!r) return toast('اكتب السبب', 'bad'); if (!D || D < today) return toast('اختر يوما صحيحا', 'bad'); if (DB.alerts.some(x => x.tid === ME.id && x.type === 'leave' && x.day === D)) return toast('بلغت عن هذا اليوم سابقا', 'bad');
+    DB.alerts.push({ id: 'lv_' + ME.id + '_' + D, tid: ME.id, at: Date.now(), day: D, type: 'leave', status: 'leave', note: r }); save(); m.remove(); toast('أرسل بلاغ الغياب للمكتب', 'ok');
+    if (typeof notify === 'function') notify(['@staff'], `بلاغ غياب من ${ME.name}`, `${D === today ? 'اليوم' : D === tom ? 'غدا' : D}: ${r}`.slice(0, 200), './', 'lv' + ME.id); renderTech(); }; }
 /* طلب الموقع من المكتب: يسجل موقعه تلقائيا إذا التطبيق مفتوح، وإذا مسدود يسجله أول ما يفتحه */
 let LRBUSY = false;
 const lrPending = () => ME ? DB.locreq.filter(r => (r.techs || []).includes(ME.id) && !(r.resp || {})[ME.id] && Date.now() - r.at < 3 * 36e5) : [];
@@ -121,6 +133,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role !== 'tech') r
   if (a === 'pass') return passSheet();
   if (a === 'rules') return rulesView();
   if (a === 'ann') return annList();
+  if (a === 'leave') return leaveSheet();
   if (['claim', 'arrive', 'postpone', 'resume', 'upd', 'solve', 'photo', 'loc'].includes(a) && !onDuty()) { const x = attToday(ME.id); return toast(x && x.out ? 'انتهى دوامك اليوم، لا يمكن العمل على التذاكر' : 'سجل حضورك أولا حتى تستلم التذاكر وتعمل عليها', 'bad'); }
   if (a === 'postpone') { const why = await ask({ title: `تأجيل التذكرة #${t.no}`, text: 'ستبقى التذكرة باسمك، ويراها المكتب مؤجلة مع السبب، وتعاد فتحها تلقائيا بعد ساعة.', tone: 'warn', icon: 'clock', ok: 'تأجيل', input: { label: 'سبب التأجيل', required: true, chips: ['المشترك لا يرد على الاتصال', 'طلب المشترك التأجيل هاتفيا', 'المشترك غير متواجد', 'بحاجة إلى مواد أو جهاز', 'ظروف جوية'] } }); if (why === false) return;
     t.postponed = { at: Date.now(), until: Date.now() + POSTH, reason: why }; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: 'أجلت التذكرة: ' + why }); await save(); toast('أجلت التذكرة'); techTicket(TT); return restoreText(); }

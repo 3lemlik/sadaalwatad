@@ -861,3 +861,4 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .cm-e{margin:4px 0}
 .cmt-f{display:flex;gap:8px;align-items:flex-end;margin-top:10px}.cmt-f .inp{flex:1;min-height:42px;resize:none;line-height:1.5;padding-top:10px}
 .old-b{display:flex;justify-content:center;padding:14px;border-top:1px solid var(--line)}
+.lv-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line2)}

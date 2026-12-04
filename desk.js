@@ -175,7 +175,7 @@ function alertRow(a) { const u = U(a.tid); return `<div class="alrt">${ic('alert
 let ALT = '';
 function attLog(D) { const mk = D.slice(0, 7), today = dayKey(Date.now()), [Y, M] = mk.split('-').map(Number), last = mk === today.slice(0, 7) ? +today.slice(8) : new Date(Y, M, 0).getDate(), L = [];
   techs().filter(u => !ALT || u.id === ALT).forEach(u => { const sh = u.shift || { start: '09:00', end: '17:00' }, [h, mi] = sh.start.split(':').map(Number);
-    for (let d = last; d >= 1; d--) { const day = `${mk}-${String(d).padStart(2, '0')}`, dt = new Date(Y, M - 1, d), a = DB.att.find(x => x.tid === u.id && x.day === day), ab = DB.alerts.find(x => x.tid === u.id && x.status === 'absent' && dayKey(x.at) === day);
+    for (let d = last; d >= 1; d--) { const day = `${mk}-${String(d).padStart(2, '0')}`, dt = new Date(Y, M - 1, d), a = DB.att.find(x => x.tid === u.id && x.day === day), ab = absOf(u.id, day);
       if (!a && !ab && day === today) continue;
       const late = a && a.in && new Date(a.in.at).getHours() * 60 + new Date(a.in.at).getMinutes() > h * 60 + mi + 10;
       const st = ab ? ['urg', 'غياب'] : !a ? ['closed', 'لم يسجل حضورا'] : late ? ['prog', 'حاضر · متأخر'] : ['res', 'حاضر'];
@@ -190,8 +190,8 @@ function attLog(D) { const mk = D.slice(0, 7), today = dayKey(Date.now()), [Y, M
 let ATV = 'day', ATM = monthKey(Date.now());
 const shiftOf = u => u.shift || { start: '09:00', end: '17:00' };
 const lateMin = (u, a) => { if (!a || !a.in) return 0; const [h, mi] = shiftOf(u).start.split(':').map(Number), d = new Date(a.in.at), m = d.getHours() * 60 + d.getMinutes() - (h * 60 + mi); return m > 10 ? m : 0; };
-function attState(u, a, D, today) { const ab = DB.alerts.find(x => x.tid === u.id && x.status === 'absent' && dayKey(x.at) === D);
-  if (ab) return ['bad', 'غائب']; if (!a || !a.in) return D === today ? ['mute', 'لم يحضر'] : ['bad', 'لم يحضر'];
+function attState(u, a, D, today) { const ab = absOf(u.id, D);
+  if (ab) return ['bad', ab.type === 'leave' ? 'غائب · مبلغ' : 'غائب']; if (!a || !a.in) return D === today ? ['mute', 'لم يحضر'] : ['bad', 'لم يحضر'];
   if (!a.out && D === today) { const l = lateMin(u, a); return l ? ['warn', `بالدوام · متأخر ${durTxt(l * 6e4)}`] : ['ok', 'بالدوام']; }
   return ['mute', 'انصرف']; }
 function attDay(D) { const today = dayKey(Date.now()), R = techs().map(u => { const a = DB.att.find(x => x.tid === u.id && x.day === D); return { u, a, st: attState(u, a, D, today) }; });
@@ -211,10 +211,14 @@ function attDrawer(tid, mk) { const u = U(tid), s = techStats(tid, mk), L = attR
   const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 220); };
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-dclose]')) return close(); if (e.target.closest('[data-alundo]')) setTimeout(close, 50); const tb = e.target.closest('[data-trk]'); if (tb) trailView(tid, tb.dataset.trk); });
   document.body.appendChild(d); }
+/* بلاغات الغياب من الفنيين */
+function leaveCard() { const today = dayKey(Date.now()), L = DB.alerts.filter(x => x.type === 'leave' && x.day >= dayKey(Date.now() - 30 * 864e5)).sort((a, b) => b.day.localeCompare(a.day) || b.at - a.at); if (!L.length) return '';
+  const st = x => { const a = DB.att.find(y => y.tid === x.tid && y.day === x.day); return a && a.in ? ['res', `ألغي، حضر ${hm(a.in.at)}`] : x.day > today ? ['open', 'قادم'] : ['urg', 'غائب']; };
+  return `<div class="card" style="margin-bottom:18px"><div class="card-h"><h3>بلاغات الغياب</h3><small>آخر 30 يوما</small></div><div class="tw"><table class="tbl"><thead><tr><th>الفني</th><th>يوم الغياب</th><th>السبب</th><th>وقت البلاغ</th><th>الحالة</th><th></th></tr></thead><tbody>${L.map(x => { const s = st(x); return `<tr><td>${esc(U(x.tid).name)}</td><td>${DAYS[new Date(x.day + 'T12:00').getDay()]} <span class="num">${x.day.slice(8)}/${x.day.slice(5, 7)}</span></td><td style="white-space:normal">${esc(x.note || '—')}</td><td>${dfmt(x.at)}</td><td><span class="bdg ${s[0]}">${s[1]}</span></td><td>${isAdmin() ? `<button class="ib sm" data-lvdel="${x.id}" title="حذف البلاغ">${ic('trash')}</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div></div>`; }
 function pAtt(el) { if (ATV === 'month') needPer(ATM); else if (SUBD) needPer(SUBD + '~' + SUBD); const today = dayKey(Date.now()), D = SUBD || today, pend = DB.alerts.filter(a => a.status === 'pending');
   el.innerHTML = `<div class="ph"><div><h2>الحضور والانصراف</h2></div><span class="sp"></span><div class="seg">${[['day', 'اليوم'], ['month', 'الشهر']].map(([k, n]) => `<button data-atv="${k}" class="${ATV === k ? 'on' : ''}">${n}</button>`).join('')}</div>${ATV === 'day' ? `<div class="chips at-q">${[['اليوم', today], ['أمس', dayKey(Date.now() - 864e5)]].map(([n, v]) => `<button class="chip ${D === v ? 'on' : ''}" data-atq="${v}">${n}</button>`).join('')}<button class="chip" data-atq="w7">آخر 7 أيام</button></div><input class="inp num" type="date" id="atD" value="${D}" max="${today}" style="width:auto">` : perPick('atP', ATM)}</div>
   ${pend.length ? `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>تنبيهات خدمة الموقع</h3></div>${pend.sort((a, b) => b.at - a.at).map(alertRow).join('')}</div>` : ''}
-  ${ATV === 'day' ? attDay(D) : attMonthTbl(ATM)}`;
+  ${leaveCard()}${ATV === 'day' ? attDay(D) : attMonthTbl(ATM)}`;
   el.querySelectorAll('[data-atv]').forEach(b => b.onclick = () => { ATV = b.dataset.atv; if (ATV === 'month' && SUBD && !isRange(ATM)) ATM = SUBD.slice(0, 7); pAtt(el); });
   el.querySelectorAll('[data-atq]').forEach(b => b.onclick = () => { const v = b.dataset.atq; if (v === 'w7') { ATV = 'month'; PERC.delete('atP'); ATM = dayKey(Date.now() - 6 * 864e5) + '~' + today; } else SUBD = v === today ? null : v; pAtt(el); });
   const dI = $('#atD'); if (dI) dI.onchange = e => { SUBD = e.target.value || null; pAtt(el); }; perBind(el, 'atP', v => { ATM = v; pAtt(el); });
@@ -244,7 +248,7 @@ function pSet(el) { const s = DB.settings;
   ${can('set') ? zoneSetCard() : ''}${can('mats') ? matsCard() : ''}${isAdmin() ? (DEVMODE ? pushSetCard() : '') + storeCard() + backupCard() + resetCard() : ''}
   ${isAdmin() ? `<div class="card" style="margin-top:18px"><div class="card-h"><h3>حسابات المكتب</h3><span class="sp"></span><button class="btn soft sm" data-act="addoffice">${ic('plus')}إضافة موظف</button></div><div class="tw"><table class="tbl"><thead><tr><th>الاسم</th><th>اسم المستخدم</th><th>الصلاحية</th><th></th></tr></thead><tbody>${DB.users.filter(u => u.role !== 'tech').map(u => `<tr><td>${esc(u.name)}${u.off ? ' <span class="bdg closed">موقوف</span>' : ''}</td><td dir="ltr" style="text-align:right">${esc(u.user)}</td><td>${u.role === 'admin' ? '<span class="bdg open">مدير</span>' : `موظف مكتب${(() => { const n = PERMS.filter(([k]) => u.perms && u.perms[k]).length; return n ? ` <small class="hint">· ${n} صلاحيات</small>` : ''; })()}`}</td><td>${u.id !== ME.id ? `<div class="u-act"><button class="btn soft sm" data-uedit="${u.id}">${ic('edit')}الصلاحيات</button><button class="btn sec sm" data-uoff="${u.id}">${u.off ? 'تفعيل' : 'إيقاف'}</button></div>` : ''}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
   ${isAdmin() ? `<div class="card" style="margin-top:18px" id="logC">${logCard()}</div>` : ''}
-  <div class="card" style="margin-top:18px"><div class="card-h"><h3>حسابي</h3></div><div class="card-b" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="hint">اسم المستخدم: <b dir="ltr">${esc(ME.user)}</b></span><span class="sp"></span><button class="btn soft sm" data-act="pass">${ic('lock')}تغيير كلمة المرور</button></div></div>`; logBind(); }
+  <div class="card" style="margin-top:18px"><div class="card-h"><h3>حسابي</h3></div><div class="card-b" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="hint">اسم المستخدم: <b dir="ltr">${esc(ME.user)}</b></span><span class="sp"></span>${isAdmin() ? `<button class="btn soft sm" data-act="myname">${ic('edit')}تعديل الاسم</button>` : ''}<button class="btn soft sm" data-act="pass">${ic('lock')}تغيير كلمة المرور</button></div></div>`; logBind(); }
 /* سجل النشاطات مع فلتر الفترة والمستخدم */
 let LGP = '', LGU = '';
 function logCard() { const t = dayKey(Date.now()), P = LGP || t + '~' + t, L = DB.log.filter(l => inPer(l.at, P) && (!LGU || l.by === LGU)).sort((a, b) => b.at - a.at), users = [...new Set(DB.log.map(l => l.by))].map(U).filter(u => u && u.name);
@@ -283,6 +287,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-cart]'))) return cartSheet(b.dataset.cart, b.dataset.mt || '');
   if ((b = q('[data-mvin]'))) return inSheet(b.dataset.mvin);
   if (q('[data-prices]')) return priceSheet();
+  if ((b = q('[data-lvdel]'))) { const x = DB.alerts.find(a => a.id === b.dataset.lvdel); if (!x || !(await ask({ title: 'حذف بلاغ الغياب', text: `بلاغ ${esc(U(x.tid).name)} ليوم ${x.day}. إذا حذفته ما ينحسب غياب.`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.alerts = DB.alerts.filter(a => a !== x); logA(`حذف بلاغ غياب ${U(x.tid).name} ليوم ${x.day}`); save(); renderDesk(); return; }
   if ((b = q('[data-older]'))) { b.disabled = true; b.textContent = 'جار التحميل…'; await STORE.hist(0); renderDesk(); return; }
   if ((b = q('[data-pay]'))) return paySheet(b.dataset.pay);
   if ((b = q('[data-paydel]'))) { const p = DB.pay.find(x => x.id === b.dataset.paydel); if (!p || !(await ask({ title: 'حذف التسديد', text: `سيرجع مبلغ ${fmtN(p.amt)} د.ع إلى ذمة ${esc(U(p.tid).name)}.`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.pay = DB.pay.filter(x => x !== p); logA(`حذف تسديد ${fmtN(p.amt)} د.ع من ${U(p.tid).name}`); save(); renderDesk(); return; }
@@ -311,6 +316,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
     if (a === 'saveset') { const s = DB.settings; if ($('#sLa')) { s.office = { lat: +$('#sLa').value, lng: +$('#sLo').value, radius: +$('#sR').value || 150, set: true }; } if ($('#sRp')) s.repeatDays = +$('#sRp').value || 30; logA('تعديل الإعدادات'); save(); toast('تم حفظ الإعدادات', 'ok'); }
     if (a === 'addoffice') officeSheet();
     if (a === 'resetall') return resetAll();
+    if (a === 'myname') { const n = await ask({ title: 'تعديل الاسم', text: 'الاسم الظاهر في النظام والتقارير.', ok: 'حفظ', input: { label: 'الاسم', value: ME.name } }); if (!n || !n.trim()) return; const u = DB.users.find(x => x.id === ME.id); u.name = n.trim(); ME.name = u.name; logA(`تعديل اسم المدير إلى ${u.name}`); save(); toast('تم حفظ الاسم', 'ok'); renderDesk(); }
     if (a === 'zonepick') zonePicker(z => { DB.settings.zone = z; logA(`تحديد منطقة العمل${z.name ? ': ' + z.name : ''}`); save(); toast('تم حفظ منطقة العمل', 'ok'); renderDesk(); });
     if (a === 'zonetog') { const z = DB.settings.zone; z.on = z.on === false; logA(`${z.on ? 'تشغيل' : 'إيقاف'} تنبيه منطقة العمل`); save(); renderDesk(); }
     if (a === 'zonedel') { if (!(await ask({ title: 'حذف منطقة العمل', text: 'سيتوقف تنبيه خروج الفنيين من المنطقة.', tone: 'bad', ok: 'حذف' }))) return; DB.settings.zone = null; logA('حذف منطقة العمل'); save(); renderDesk(); }
@@ -523,7 +529,7 @@ let BKNOTE = false; setInterval(() => { if (BKNOTE || !ME || ME.role !== 'admin'
 function attRows(mk, tid) { const today = dayKey(Date.now()), [s0, e0] = perRange(mk), days = [], L = [];
   for (let t = e0 - 432e5; t >= s0; t -= 864e5) { const d = dayKey(t); if (d <= today && !days.includes(d)) days.push(d); }
   techs().filter(u => !tid || u.id === tid).forEach(u => { const sh = u.shift || { start: '09:00', end: '17:00' }, [h, mi] = sh.start.split(':').map(Number);
-    for (const day of days) { const dt = new Date(day + 'T12:00'), a = DB.att.find(x => x.tid === u.id && x.day === day), ab = DB.alerts.find(x => x.tid === u.id && x.status === 'absent' && dayKey(x.at) === day);
+    for (const day of days) { const dt = new Date(day + 'T12:00'), a = DB.att.find(x => x.tid === u.id && x.day === day), ab = absOf(u.id, day);
       if (!a && !ab && day === today) continue;
       const late = a && a.in && new Date(a.in.at).getHours() * 60 + new Date(a.in.at).getMinutes() > h * 60 + mi + 10;
       L.push({ day, u, a, ab, st: ab ? 'غياب' : !a ? 'لم يسجل حضورا' : late ? 'حاضر متأخر' : 'حاضر' }); } });
