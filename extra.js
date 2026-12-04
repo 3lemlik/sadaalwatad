@@ -49,6 +49,7 @@ async function mapView(title, points, opts = {}) {
   if (points.length === 1) setTimeout(() => map.eachLayer(l => l.getPopup && l.getPopup() && l.options.icon && l.options.icon.options.html.includes(points[0].kind || 'tech') && l.openPopup()), 300);
   setTimeout(() => map.invalidateSize(), 250);
   m.querySelector('[data-me]').onclick = async () => { try { const p = await getLoc(); L.marker([p.lat, p.lng], { icon: pinIcon(L, 'me', '') }).addTo(map).bindPopup('موقعي الحالي').openPopup(); map.setView([p.lat, p.lng], 17); } catch (x) { toast(x.message, 'bad'); } };
+  if (opts.target && ME && ME.role === 'tech') navLive(L, map, m, opts.target);
   return map;
 }
 
@@ -96,14 +97,35 @@ async function officePicker(cb) {
   setTimeout(() => map.invalidateSize(), 250);
 }
 
+/* الفني يشوف موقعه الحي بالنسبة للمشترك: المسافة، الطريق، وإذا هو على المسار أو وصل */
+const distTxt = d => d < 1000 ? Math.round(d / 10) * 10 + ' متر' : (d / 1000).toFixed(1) + ' كم';
+function offRoute(p, R) { if (!R || R.length < 2) return 0; const k = Math.cos(p.lat * Math.PI / 180) * 111320, X = q => [(q[1] - p.lng) * k, (q[0] - p.lat) * 110540]; let best = Infinity;
+  for (let i = 1; i < R.length; i++) { const [ax, ay] = X(R[i - 1]), [bx, by] = X(R[i]), dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0; best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy)); } return best; }
+function navLive(L, map, m, tg) { if (!navigator.geolocation) return; const T = { lat: tg.lat, lng: tg.lng }, ARR = 60, OFF = 90;
+  const bar = document.createElement('div'); bar.className = 'nav-b'; bar.innerHTML = '<span class="nav-s">جار تحديد موقعك…</span>'; m.querySelector('.mapw').appendChild(bar);
+  let me = null, acc = null, line = null, route = null, R = null, rAt = 0, rFrom = null, prev = null, fit = false, wid = null;
+  const getRoute = async p => { rAt = Date.now(); rFrom = p; try { const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lng},${p.lat};${T.lng},${T.lat}?overview=full&geometries=geojson`), j = await r.json();
+      if (!j.routes || !j.routes[0]) return; R = j.routes[0].geometry.coordinates.map(([x, y]) => [y, x]); if (route) route.remove(); route = L.polyline(R, { color: '#018DE5', weight: 5, opacity: .75 }).addTo(map); if (line) line.setStyle({ opacity: 0 }); } catch (e) { R = null; } };
+  const upd = pos => { if (!document.body.contains(m)) { navigator.geolocation.clearWatch(wid); return; } const p = { lat: pos.coords.latitude, lng: pos.coords.longitude }, a = pos.coords.accuracy || 0, d = distM(p, T);
+    if (!me) { me = L.circleMarker([p.lat, p.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#018DE5', fillOpacity: 1 }).addTo(map); acc = L.circle([p.lat, p.lng], { radius: a, color: '#018DE5', weight: 0, fillOpacity: .12, interactive: false }).addTo(map); line = L.polyline([[p.lat, p.lng], [T.lat, T.lng]], { color: '#018DE5', weight: 2, dashArray: '6 8', opacity: .8 }).addTo(map); }
+    else { me.setLatLng([p.lat, p.lng]); acc.setLatLng([p.lat, p.lng]).setRadius(a); line.setLatLngs([[p.lat, p.lng], [T.lat, T.lng]]); }
+    if (!fit) { fit = true; map.fitBounds([[p.lat, p.lng], [T.lat, T.lng]], { padding: [50, 50], maxZoom: 17 }); }
+    if (d > ARR && (!rFrom || (Date.now() - rAt > 6e4 && distM(rFrom, p) > 150) || (R && offRoute(p, R) > OFF * 2 && Date.now() - rAt > 15e3))) getRoute(p);
+    const off = R ? offRoute(p, R) : 0, trend = prev == null ? '' : d < prev - 15 ? 'تقترب' : d > prev + 15 ? 'تبتعد' : ''; if (prev == null || Math.abs(d - prev) > 15) prev = d;
+    bar.className = 'nav-b ' + (d <= ARR ? 'ok' : off > OFF ? 'bad' : trend === 'تبتعد' ? 'warn' : '');
+    bar.innerHTML = d <= ARR ? `<span class="nav-s">${ic('ck')}وصلت إلى موقع المشترك</span><small>على بعد ${distTxt(d)}</small>`
+      : `<span class="nav-d num">${distTxt(d)}</span><span class="nav-s">${off > OFF ? 'خارج المسار، ارجع للطريق الأزرق' : R ? 'على المسار الصحيح' : 'المسافة المباشرة إلى المشترك'}${trend ? ' · ' + trend : ''}</span>${a > 60 ? `<small>دقة الموقع ±${Math.round(a)} م</small>` : ''}`; };
+  wid = navigator.geolocation.watchPosition(upd, e => { bar.innerHTML = `<span class="nav-s">${e.code === 1 ? 'اسمح للتطبيق بالوصول إلى الموقع' : 'تعذر تحديد موقعك'}</span>`; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  new MutationObserver((_, o) => { if (!document.body.contains(m)) { navigator.geolocation.clearWatch(wid); o.disconnect(); } }).observe(document.body, { childList: true }); }
+
 /* كل روابط «موقع» المسجلة تفتح الخريطة داخل التطبيق */
 document.addEventListener('click', e => { const a = e.target.closest('a[href*="maps.google.com/?q="]'); if (!a || !ME) return;
   const mm = a.href.match(/q=(-?[\d.]+),(-?[\d.]+)/); if (!mm) return; e.preventDefault(); e.stopPropagation();
-  mapView(a.dataset.title || 'الموقع على الخريطة', [{ lat: +mm[1], lng: +mm[2], label: a.dataset.label || a.textContent.trim(), kind: a.dataset.kind || 'tech' }]); }, true);
+  const pt = { lat: +mm[1], lng: +mm[2], label: a.dataset.label || a.textContent.trim(), kind: a.dataset.kind || 'tech' }; mapView(a.dataset.title || 'الموقع على الخريطة', [pt], { target: pt }); }, true);
 
 /* خريطة التذكرة: كل المواقع التي أرسلها الفني */
 function ticketMap(t) { const pts = (t.sub && t.sub.loc ? [{ lat: t.sub.loc.lat, lng: t.sub.loc.lng, acc: t.sub.loc.acc, n: '', kind: 'office', label: `<b>موقع المشترك المحفوظ</b>${esc(t.sub.name)}` }] : []).concat(t.updates.filter(u => u.loc).map((u, i) => ({ lat: u.loc.lat, lng: u.loc.lng, acc: u.loc.acc, n: i + 1, kind: u.kind === 'arr' ? 'sub' : 'tech', label: `<b>${esc(u.text)}</b>${esc(U(u.by).name)} · ${dfmt(u.at)}` })));
-  if (!pts.length) return toast('لا توجد مواقع مسجلة لهذه التذكرة بعد'); mapView(`مواقع التذكرة #${t.no}`, pts, { office: false }); }
+  if (!pts.length) return toast('لا توجد مواقع مسجلة لهذه التذكرة بعد'); mapView(`مواقع التذكرة #${t.no}`, pts, { office: false, target: t.sub && t.sub.loc ? t.sub.loc : null }); }
 
 /* ===== صورة موثقة: الختم بالموقع والوقت على الصورة نفسها ===== */
 const LOGO_W = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'mark-d.png'; });

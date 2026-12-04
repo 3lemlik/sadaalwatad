@@ -812,3 +812,7 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .mt-pr{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px dashed var(--line2)}
 .mt-pr span{color:var(--dim);font-size:13px}.mt-pr b{font-size:16px;color:var(--ink)}.mt-pr small{color:var(--faint);font-size:12px;margin-inline-start:auto}
 .pr-t td{vertical-align:middle}.pr-t .inp{height:38px;max-width:130px}.pr-t .pr-p{font-weight:700;color:var(--ok)}
+.nav-b{position:absolute;inset-inline:12px;bottom:12px;z-index:500;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--panel,#fff);border:1px solid var(--line2);box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:14px}
+.nav-b .nav-d{font-size:20px;font-weight:800;color:var(--brand)}.nav-b .nav-s{font-weight:700;display:flex;align-items:center;gap:6px}.nav-b small{color:var(--dim);width:100%}
+.nav-b.ok{border-color:var(--ok)}.nav-b.ok .nav-s{color:var(--ok)}.nav-b.bad{border-color:var(--bad)}.nav-b.bad .nav-s{color:var(--bad)}.nav-b.warn .nav-s{color:var(--warn)}
+.nav-b svg{width:18px;height:18px}
