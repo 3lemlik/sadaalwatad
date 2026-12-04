@@ -17,11 +17,11 @@ const NAV = () => [['dash', 'dash', 'لوحة المتابعة'], ['tickets', 't
 const TITLES = { dash: 'لوحة المتابعة', tickets: 'التذاكر', techs: 'الفنيون', att: 'الحضور والدوام', rep: 'التقارير', set: 'الإعدادات', mats: 'المواد والعهدة', ann: 'التبليغات', subs: 'المشتركون', work: 'سجل أعمال الموظفين' };
 function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = DB.alerts.filter(a => a.status === 'pending').length, active = DB.tickets.filter(t => t.status !== 'closed').length;
   $('#root').innerHTML = `<div id="desk" class="${localStorage.getItem('sat_side') === '1' ? 'col' : ''}"><aside class="side"><div class="brand">${logo()}<div class="bt"><b>صدى الوتد</b></div><button class="ib side-t" data-act="side" title="طي القائمة">${ic('side')}</button></div>
-   <nav class="nav">${NAV().map(([k, i, n]) => `<button data-pg="${k}" class="${PG === k ? 'on' : ''}" title="${n}">${ic(i)}<span>${n}</span>${k === 'tickets' && active ? `<span class="cnt num" style="background:var(--brand)">${active}</span>` : ''}${k === 'att' && pend ? `<span class="cnt num">${pend}</span>` : ''}</button>`).join('')}</nav>
+   <nav class="nav">${NAV().map(([k, i, n]) => `<button data-pg="${k}" class="${PG === k ? 'on' : ''}" title="${n}">${ic(i)}<span>${n}</span>${k === 'tickets' && active ? `<span class="cnt num" style="background:var(--brand)">${active}</span>` : ''}${k === 'att' && pend ? `<span class="cnt num">${pend}</span>` : ''}${k === 'work' && workBadge() ? `<span class="cnt num" style="background:var(--warn)">${workBadge()}</span>` : ''}</button>`).join('')}</nav>
    <div class="me"><span class="av">${esc(initials(ME.name))}</span><div class="jx"><b>${esc(ME.name)}</b><small>${ME.role === 'admin' ? 'مدير النظام' : 'موظف المكتب'}</small></div><button class="ib" data-act="theme" title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button><button class="ib" data-act="logout" title="تسجيل الخروج">${ic('out')}</button></div></aside>
    <div class="main"><header class="top"><button class="ib menu-b" data-act="menu">${ic('menu')}</button><div><h1>${TITLES[PG]}</h1><div class="crumb">${DAYS[new Date().getDay()]}، ${new Date().getDate()} ${MON[new Date().getMonth()]} ${new Date().getFullYear()}</div></div><span class="sp"></span>
     <label class="srchb">${ic('srch')}<input id="gq" placeholder="بحث برقم التذكرة أو اسم المشترك أو الهاتف"></label>
-    <button class="ib bell" data-pg="att" title="التنبيهات">${ic('bell')}${pend ? '<i class="dot"></i>' : ''}</button><button class="btn sec" data-act="call">${ic('call')}<span>تسجيل عمل</span></button><button class="btn grad" data-act="newt">${ic('plus')}<span>تذكرة جديدة</span></button></header>
+    <button class="ib bell" data-pg="att" title="التنبيهات">${ic('bell')}${pend ? '<i class="dot"></i>' : ''}</button><button class="btn sec" data-act="call">${ic('call')}<span>تكت عمل</span></button><button class="btn grad" data-act="newt">${ic('plus')}<span>تذكرة جديدة</span></button></header>
    <section class="page" id="page"></section></div></div>`;
   $('#gq').onkeydown = e => { if (e.key === 'Enter') { TF.q = e.target.value.trim(); TF.st = 'all'; go('tickets'); } };
   renderPage(); }
@@ -272,6 +272,9 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-post]'))) return postView(b.dataset.post);
   if ((b = q('[data-annnew]'))) return annSheet();
   if ((b = q('[data-wkf]'))) { WKF = b.dataset.wkf; return renderDesk(); }
+  if ((b = q('[data-wkv]'))) { WKV = b.dataset.wkv; WKS = 'open'; return renderDesk(); }
+  if ((b = q('[data-wks]'))) { WKS = b.dataset.wks; return renderDesk(); }
+  if ((b = q('[data-cmpdone]'))) return cmpDone(b.dataset.cmpdone);
   if ((b = q('[data-cdone]'))) return callDone(b.dataset.cdone);
   if ((b = q('[data-subbuild]'))) return subBuild();
   if ((b = q('tr[data-sub]'))) return subView(b.dataset.sub);
