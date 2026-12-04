@@ -567,7 +567,7 @@ function repView(kind) { REPK = kind || REPK; REPP = REPM; const td = dayKey(Dat
   m.addEventListener('click', async e => { if (e.target === m || e.target.closest('[data-close]')) return m.remove(); const k = e.target.closest('[data-rk]');
     if (k) { REPK = k.dataset.rk; m.querySelectorAll('[data-rk]').forEach(b => b.classList.toggle('on', b === k)); return draw(); }
     if (e.target.closest('[data-xls]')) return repXlsx(m._d);
-    if (e.target.closest('[data-pdf]')) return repPdf(m._d);
+    if (e.target.closest('[data-pdf]')) return repPdfImg(m._d, e.target.closest('[data-pdf]'));
     if (e.target.closest('[data-prt]')) { const s = document.getElementById('pgsz'); if (s) s.textContent = `@page{size:A4 ${m._d.cols.length > 8 ? 'landscape' : 'portrait'};margin:10mm}`; document.body.classList.add('printing'); window.print(); setTimeout(() => document.body.classList.remove('printing'), 500); } });
   const bindP = () => perBind(m, 'rpVP', v => { REPP = v; m.querySelector('.rp-per').innerHTML = perPick('rpVP', REPP); bindP(); draw(); }); bindP(); }
 function loadLib(src, g) { return window[g] ? Promise.resolve(window[g]) : new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => res(window[g]); s.onerror = () => rej(new Error('تعذر تحميل أداة التصدير، تحقق من الاتصال')); document.head.appendChild(s); }); }
@@ -583,6 +583,9 @@ function repPdf(d) { let s = document.getElementById('pgsz'); if (!s) { s = docu
   toast('اختر «حفظ بصيغة PDF» من نافذة الطباعة'); setTimeout(() => { document.body.classList.add('printing'); window.print(); setTimeout(() => document.body.classList.remove('printing'), 500); }, 300); }
 async function repPdfImg(d, btn) { const el = $('#paper'); if (!el) return; btn.disabled = true; const t = btn.innerHTML; btn.textContent = 'جار التجهيز…';
   try { const H = await loadLib('https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js', 'html2pdf'); const wide = d.cols.length > 8;
-    await H().set({ margin: [8, 8, 10, 8], filename: repName(d, 'pdf'), image: { type: 'jpeg', quality: .95 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: wide ? 'landscape' : 'portrait' }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(el).save(); toast('نزل ملف PDF', 'ok'); }
-  catch (x) { console.warn(x); toast('تعذر إنشاء PDF، استخدم زر الطباعة واختر الحفظ PDF', 'bad'); }
+    /* نسخة بعرض ورقة A4 ثابت حتى يطلع الملف نفس الشكل من الموبايل والحاسوب */
+    const box = document.createElement('div'); box.style.cssText = `position:fixed;left:-10000px;top:0;width:${wide ? 1100 : 760}px;background:#fff;z-index:-1`; const cl = el.cloneNode(true); cl.removeAttribute('id'); cl.style.cssText = 'max-width:none;width:100%;box-shadow:none;border-radius:0;margin:0'; box.appendChild(cl); document.body.appendChild(box);
+    try { await H().set({ margin: [8, 8, 10, 8], filename: repName(d, 'pdf'), image: { type: 'jpeg', quality: .92 }, html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff', windowWidth: wide ? 1100 : 760 }, jsPDF: { unit: 'mm', format: 'a4', orientation: wide ? 'landscape' : 'portrait', compress: true }, pagebreak: { mode: ['css', 'legacy'], avoid: 'tr' } }).from(cl).save(); } finally { box.remove(); }
+    toast('نزل ملف PDF', 'ok'); }
+  catch (x) { console.warn(x); toast('تعذر إنشاء PDF، تحقق من الاتصال وحاول مرة ثانية', 'bad'); }
   btn.disabled = false; btn.innerHTML = t; }
