@@ -76,7 +76,7 @@ const isDevName = n => /onu|ont|راوتر|router/i.test(n);
 /* صفحة المواد والعهدة (المكتب) */
 let MVT = '', SERQ = '';
 let MVP = '';
-function pMats(el) { const M = ITEMS(), T = techs(), L = DB.mov.filter(v => (!MVT || v.tid === MVT || (v.kind === 'in' && !MVT)) && inPer(v.at, MVP)).sort((a, b) => b.at - a.at).slice(0, 150), F = serialFind(SERQ);
+function pMats(el) { if (MVP) needPer(MVP); const M = ITEMS(), T = techs(), L = DB.mov.filter(v => (!MVT || v.tid === MVT || (v.kind === 'in' && !MVT)) && inPer(v.at, MVP)).sort((a, b) => b.at - a.at).slice(0, 150), F = serialFind(SERQ);
   el.innerHTML = `<div class="ph"><div><h2>المواد والعهدة</h2></div><span class="sp"></span>${can('mats') ? `<button class="btn soft" data-lowset>${ic('bell')}حد التنبيه</button>` : ''}${canP() ? `<button class="btn soft" data-prices>${ic('edit')}الأسعار</button>` : ''}<button class="btn grad" data-mvin>${ic('plus')}إضافة مواد</button><button class="btn okb" data-cart="give">${ic('box')}تسليم لفني</button><button class="btn sec" data-cart="ret">${ic('back')}استرجاع</button></div>
   <div class="wh">${M.map(x => { const st = stock(x.id), at = atTechs(x.id), low = st <= lowOf(x.id); return `<div class="card wh-c ${low ? 'low' : ''}"><div class="wh-h"><b>${esc(x.name)}</b>${x.dev ? '<span class="bdg prog plain">جهاز</span>' : ''}<span class="sp"></span>${can('mats') ? `<button class="ib sm" data-matedit="${x.id}" title="تعديل">${ic('edit')}</button><button class="ib sm" data-matdel="${x.id}" title="حذف">${ic('trash')}</button>` : ''}</div>
     <div class="wh-n"><b class="num ${st < 0 ? 'neg' : ''}">${nf(st)}</b><span>${esc(x.unit)} بالمخزن</span></div><div class="wh-f"><span>عند الفنيين <b class="num">${nf(at)}</b></span>${low ? `<span class="wh-w">${st <= 0 ? 'نفد من المخزن' : 'قارب على النفاد'}</span>` : ''}</div>
@@ -170,7 +170,7 @@ function paySheet(tid) { const u = U(tid), d = techDebt(tid);
     DB.pay.push({ id: uid() + uid(), at: Date.now(), by: ME.id, tid, amt: a, items, note: $('#pyN').value.trim() }); logA(`استلام ${fmtN(a)} د.ع من ${u.name}`); save(); m.remove(); toast(`سجل استلام ${fmtN(a)} د.ع`, 'ok'); renderDesk(); }; }
 /* صفحة الحسابات: المبالغ المستلمة وذمم الفنيين بمكان واحد */
 let FINP = monthKey(Date.now()), FINU = '', FINT = '';
-function pFin(el) { const P = DB.pay.filter(p => inPer(p.at, FINP) && (!FINU || p.by === FINU) && (!FINT || p.tid === FINT)).sort((a, b) => b.at - a.at), T = techs(), S = staffUsers();
+function pFin(el) { needPer(FINP); const P = DB.pay.filter(p => inPer(p.at, FINP) && (!FINU || p.by === FINU) && (!FINT || p.tid === FINT)).sort((a, b) => b.at - a.at), T = techs(), S = staffUsers();
   const got = P.reduce((a, p) => a + p.amt, 0), owe = T.reduce((a, u) => a + techDebt(u.id).bal, 0), UZ = DB.mov.filter(v => v.kind === 'use' && inPer(v.at, FINP) && (!FINT || v.tid === FINT)), sale = UZ.reduce((a, v) => a + v.qty * sAt(v.mat, v.at), 0), mv = canP() ? movVal(UZ) : null;
   const byU = [...new Set(P.map(p => p.by))].map(id => ({ u: U(id), a: P.filter(p => p.by === id).reduce((s, p) => s + p.amt, 0), n: P.filter(p => p.by === id).length })).sort((a, b) => b.a - a.a);
   const itemsTxt = p => (p.items || []).map(i => `${esc(MAT(i.mat).name)}\u200F ${i.part ? '(جزء)' : '× ' + nf(i.qty)}${i.tno ? ` <small class="hint">تذكرة <span class="num">${i.tno}</span></small>` : ''}`).join('<br>') || '—';

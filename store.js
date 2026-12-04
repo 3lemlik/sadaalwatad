@@ -41,16 +41,17 @@ const STORE = {
     this.unsubs.push(FS.doc('prices/sale').onSnapshot(s => { DB.sale = s.exists ? Object.assign({ items: {} }, s.data()) : { items: {} }; this.changed(); }, e => this.err(e, 'sale')));
     DB.prices = { items: {} }; if (me.role === 'admin' || (me.role === 'office' && me.perms && me.perms.price)) this.unsubs.push(FS.doc('prices/main').onSnapshot(s => { DB.prices = s.exists ? Object.assign({ items: {} }, s.data()) : { items: {} }; this.changed(); }, e => this.err(e, 'prices')));
     if (staff) {
-      this.listen('tickets', c('tickets').where('at', '>=', now - 400 * D));
-      this.listen('att', c('att').where('day', '>=', dayKey(now - 100 * D)));
-      this.listen('alerts', c('alerts').where('at', '>=', now - 100 * D));
-      this.listen('ded', c('ded').where('at', '>=', now - 400 * D));
-      this.listen('log', c('log').orderBy('at', 'desc').limit(3000));
-      this.listen('mov', c('mov'));
-      this.listen('pay', c('pay').where('at', '>=', now - 400 * D));
-      this.listen('cmts', c('cmts').where('at', '>=', now - 400 * D));
-      this.listen('subs', c('subs'));
-      this.listen('calls', c('calls').where('at', '>=', now - 400 * D));
+      /* تقليل القراءات: آخر 120 يوم فقط مع كل التذاكر النشطة، والأقدم يتحمل عند الطلب. المشتركون والمواد يتحملون أول ما تفتح صفحتهم */
+      const win = this.win = now - 120 * D; this.hfrom = {}; this.lazy = {}; this.lazyQ = { subs: c('subs'), mov: c('mov') };
+      this.listen('tickets', c('tickets').where('at', '>=', win));
+      this.listen('tickets', c('tickets').where('status', 'in', ['open', 'prog', 'res']), 'act');
+      this.listen('att', c('att').where('day', '>=', dayKey(win)));
+      this.listen('alerts', c('alerts').where('at', '>=', win));
+      this.listen('ded', c('ded').where('at', '>=', win));
+      this.listen('log', c('log').orderBy('at', 'desc').limit(300));
+      this.listen('pay', c('pay').where('at', '>=', win));
+      this.listen('cmts', c('cmts').where('at', '>=', win));
+      this.listen('calls', c('calls').where('at', '>=', win));
       this.listen('ann', c('ann').orderBy('at', 'desc').limit(200));
       this.listen('locreq', c('locreq').where('at', '>=', now - 3 * D));
       this.unsubs.push(c('presence').onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') delete DB.presence[ch.doc.id]; else DB.presence[ch.doc.id] = ch.doc.data(); }); this.changed(); }, e => this.err(e)));
@@ -63,6 +64,17 @@ const STORE = {
       this.listen('locreq', c('locreq').where('techs', 'array-contains', me.id));
     }
   },
+  /* تحميل مجموعة كاملة عند أول حاجة إلها (المشتركون، المواد) */
+  need(col) { if (!this.lazyQ || !this.lazyQ[col]) return Promise.resolve(); if (this.lazy[col]) return this.lazy[col];
+    return this.lazy[col] = new Promise(res => { let done = false; this.unsubs.push(this.lazyQ[col].onSnapshot(s => { this.apply(col, s, 'lazy'); if (!done) { done = true; res(); } }, e => { this.err(e, col); if (!done) { done = true; res(); } })); }); },
+  /* السجلات الأقدم من فترة التحميل: تنجلب مرة وحدة بس لما تفتح فترة قديمة */
+  hist(from) { if (!this.win || !FS || from >= this.win) return Promise.resolve(); const F = { tickets: 'at', att: 'day', alerts: 'at', ded: 'at', calls: 'at', pay: 'at', cmts: 'at' }, js = [];
+    Object.entries(F).forEach(([col, f]) => { const top = this.hfrom[col] || this.win; if (from >= top) return; this.hfrom[col] = from; const v = x => f === 'day' ? dayKey(x) : x;
+      js.push(FS.collection(col).where(f, '>=', v(from)).where(f, '<', v(top)).get().then(s => this.apply(col, { docChanges: () => s.docs.map(doc => ({ type: 'added', doc })) }, 'hist')).catch(e => { this.hfrom[col] = top; console.warn('hist', col, e); })); });
+    return Promise.all(js); },
+  async fetchIds(col, ids) { const miss = ids.filter(id => id && !DB[col].some(x => x.id === id)); if (!miss.length) return; const D = [];
+    for (const id of miss.slice(0, 60)) { try { const d = await FS.doc(col + '/' + id).get(); if (d.exists) D.push({ id, data: () => d.data() }); } catch (e) { } }
+    if (D.length) this.apply(col, { docChanges: () => D.map(doc => ({ type: 'added', doc })) }, 'hist'); },
   changed() { clearTimeout(this.rTimer); this.rTimer = setTimeout(() => window.onData && onData(), 250); },
   errShown: {},
   err(e, col) { console.warn(col, e); if (!e || e.code !== 'permission-denied' || this.errShown[col]) return; this.errShown[col] = 1; const N = { ann: 'التبليغات', mov: 'المواد والعهدة', tickets: 'التذاكر', att: 'الحضور', alerts: 'التنبيهات', ded: 'الخصومات', log: 'السجل', users: 'الحسابات' };

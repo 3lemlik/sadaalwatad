@@ -26,7 +26,7 @@ function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = D
   $('#gq').onkeydown = e => { if (e.key === 'Enter') { TF.q = e.target.value.trim(); TF.st = 'all'; go('tickets'); } };
   renderPage(); }
 function go(p) { PG = p; $('#desk') && $('#desk').classList.remove('navopen'); $('.scrim') && $('.scrim').remove(); renderDesk(); window.scrollTo(0, 0); }
-function renderPage() { const el = $('#page'); if (!NAV().some(n => n[0] === PG)) PG = 'dash'; ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, fin: pFin, mats: pMats, ann: pAnn, subs: pSubs, work: pWork }[PG] || pDash)(el); }
+function renderPage() { const el = $('#page'); if (['mats', 'fin', 'subs'].includes(PG)) { STORE.need('mov'); STORE.need('subs'); } if (!NAV().some(n => n[0] === PG)) PG = 'dash'; ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, fin: pFin, mats: pMats, ann: pAnn, subs: pSubs, work: pWork }[PG] || pDash)(el); }
 
 /* لوحة المتابعة */
 function pDash(el) { const T = DB.tickets, today = dayKey(Date.now()), open = T.filter(t => t.status === 'open'), prog = T.filter(t => t.status === 'prog'), res = T.filter(t => t.status === 'res');
@@ -48,7 +48,7 @@ function tTable(L, compact) { if (!L.length) return '<div class="empty">لا ت�
     return `<tr data-tk="${t.id}"><td><span class="tno num">#${t.no}</span>${t.prio === 'urgent' ? ' <span class="bdg urg plain">عاجل</span>' : ''}${reopBdg(t)}</td><td class="sub"><b>${esc(t.sub.name)}</b><small><span class="num">${esc(t.sub.phone)}</span> · ${esc(t.sub.area)}${r ? ` · <span style="color:var(--warn)">مكررة ${r}</span>` : ''}</small></td>${compact ? '' : `<td class="hm">${esc(t.type)}</td>`}<td>${t.techId ? `<span class="tech"><span class="av">${esc(initials(U(t.techId).name))}</span>${esc(U(t.techId).name)}</span>` : '<span style="color:var(--bad);font-weight:600">غير مسند</span>'}</td><td><span class="bdg ${STATUS[t.status][1]}">${STATUS[t.status][0]}</span>${isPost(t) ? ` <button class="bdg pst" data-postk="${t.id}" title="عرض سبب التأجيل">${ic('clock')}مؤجلة</button>` : ''}</td>${compact ? '' : `<td class="hm">${t.status === 'closed' ? `<b class="tdur">${durTxt(tDur(t))}</b>` : `<span class="tdur run">${durTxt(tDur(t))}</span>`}</td><td class="hm" style="color:var(--mute);font-size:12.5px">${since(last.at)}</td>`}</tr>`; }).join('')}</tbody></table></div>`; }
 
 /* التذاكر */
-function pTickets(el) { const all = DB.tickets.slice().sort((a, b) => b.at - a.at), q = norm(TF.q);
+function pTickets(el) { if (TF.p) needPer(TF.p); const all = DB.tickets.slice().sort((a, b) => b.at - a.at), q = norm(TF.q);
   const cnt = { active: all.filter(t => t.status !== 'closed').length, open: all.filter(t => t.status === 'open').length, prog: all.filter(t => t.status === 'prog').length, res: all.filter(t => t.status === 'res').length, closed: all.filter(t => t.status === 'closed').length, all: all.length, rep: all.filter(t => repeats(t.sub, t.id).length).length, post: all.filter(isPost).length, reop: all.filter(t => tHist(t).reop).length };
   const skey = t => norm(t.sub.phone) || norm(t.sub.user) || norm(t.sub.serial) || norm(t.sub.name);
   let L = all.filter(t => TF.st === 'all' ? true : TF.st === 'active' ? t.status !== 'closed' : TF.st === 'rep' ? repeats(t.sub, t.id).length > 0 : TF.st === 'post' ? isPost(t) : TF.st === 'reop' ? tHist(t).reop > 0 : t.status === TF.st);
@@ -57,12 +57,12 @@ function pTickets(el) { const all = DB.tickets.slice().sort((a, b) => b.at - a.a
   el.innerHTML = `<div class="ph"><div><h2>التذاكر</h2></div><span class="sp"></span><button class="btn sec" data-act="csv">${ic('dl')}تصدير</button><button class="btn grad" data-act="newt">${ic('plus')}تذكرة جديدة</button></div>
   <div class="card"><div class="flt">${[['active', 'النشطة'], ['open', 'مفتوحة'], ['prog', 'قيد العمل'], ['res', 'بانتظار التأكيد'], ['closed', 'مغلقة'], ['all', 'الكل'], ['rep', 'المكررة'], ['post', 'المؤجلة'], ['reop', 'المعاد فتحها']].map(([k, n]) => `<button class="chip ${TF.st === k ? 'on' : ''} ${k === 'rep' ? 'rep' : k === 'post' || k === 'reop' ? 'pc' : ''}" data-tst="${k}">${n} <span class="n num">${cnt[k]}</span></button>`).join('')}
    <span style="flex:1"></span><select class="inp" id="tfT" style="width:auto;height:34px;font-size:13px"><option value="">كل الفنيين</option>${techs().map(u => `<option value="${u.id}" ${TF.tech === u.id ? 'selected' : ''}>${esc(u.name)}</option>`).join('')}</select>
-   <input class="inp" id="tfQ" placeholder="بحث…" value="${esc(TF.q)}" style="width:200px;height:34px;font-size:13px"></div><div class="flt flt-p">${perPick('tfP', TF.p, true)}</div>${tTable(L)}</div>`;
+   <input class="inp" id="tfQ" placeholder="بحث…" value="${esc(TF.q)}" style="width:200px;height:34px;font-size:13px"></div><div class="flt flt-p">${perPick('tfP', TF.p, true)}</div>${tTable(L)}${!TF.p && STORE.win && STORE.hfrom.tickets !== 0 ? `<div class="old-b"><button class="btn sec sm" data-older>عرض التذاكر الأقدم من 4 أشهر</button></div>` : ''}</div>`;
   perBind(el, 'tfP', v => { TF.p = v; pTickets(el); });
   $('#tfT').onchange = e => { TF.tech = e.target.value; pTickets(el); }; $('#tfQ').oninput = e => { TF.q = e.target.value; clearTimeout(pTickets.t); pTickets.t = setTimeout(() => { pTickets(el); const i = $('#tfQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 250); }; }
 
 /* فتح تذكرة */
-function newTicket(pre, opt = {}) { let fault = 'fiber', prio = 'normal', PICK = null;
+function newTicket(pre, opt = {}) { STORE.need('subs'); let fault = 'fiber', prio = 'normal', PICK = null;
   const m = modal('تذكرة صيانة جديدة', `<div class="fld sp-w"><div class="inp-ic">${ic('srch')}<input class="inp" id="nQ" placeholder="ابحث عن مشترك مسجل بالاسم أو الهاتف أو اليوزر"></div><div class="sp-l"></div></div><div id="nPk"></div>
   <div class="sect">بيانات المشترك</div>
   <div class="grid2"><div class="fld"><label>اسم المشترك <i>*</i></label><input class="inp" id="nN"></div><div class="fld"><label>رقم الهاتف <i>*</i></label><input class="inp num" id="nP" inputmode="tel" placeholder="07xxxxxxxxx" style="text-align:right"></div>
@@ -114,7 +114,7 @@ function ticketView(id) { const t = DB.tickets.find(x => x.id === id); if (!t) r
     if (q('[data-tk2]')) { m.remove(); ticketView(q('[data-tk2]').dataset.tk2); }
     if (q('[data-note]')) { const v = $('#tvN').value.trim(); if (!v) return; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: v }); save(); m.remove(); ticketView(t.id); }
     if (q('[data-close-t]')) { const note = await ask({ title: `إغلاق التذكرة #${t.no}`, text: 'تأكد أنك تواصلت مع المشترك وأن الخدمة تعمل لديه. ستحتسب التذكرة للفني.', tone: 'ok', icon: 'ck', ok: 'تأكيد وإغلاق', input: { label: 'ملاحظة الإغلاق (اختيارية)', placeholder: 'مثال: تم الاتصال بالمشترك وأكد عودة الخدمة', chips: ['أكد المشترك عودة الخدمة', 'تم الفحص عن بعد والإشارة جيدة'] } }); if (note === false) return;
-      t.status = 'closed'; t.closedAt = Date.now(); t.closedBy = ME.id; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: 'تم التأكد من حل المشكلة مع المشترك وإغلاق التذكرة' + (note ? ': ' + note : '') }); upsertSub(t, true); logA(`إغلاق التذكرة #${t.no}`); save(); m.remove(); toast('أغلقت التذكرة واحتسبت للفني', 'ok'); renderDesk(); }
+      t.status = 'closed'; t.closedAt = Date.now(); t.closedBy = ME.id; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: 'تم التأكد من حل المشكلة مع المشترك وإغلاق التذكرة' + (note ? ': ' + note : '') }); STORE.need('subs').then(() => { upsertSub(t, true); save(); }); logA(`إغلاق التذكرة #${t.no}`); save(); m.remove(); toast('أغلقت التذكرة واحتسبت للفني', 'ok'); renderDesk(); }
     if (q('[data-force]')) { const why = await ask({ title: 'إغلاق مباشر دون تقرير الفني', text: 'التذكرة لن تحتسب للفني. اكتب سبب الإغلاق ليظهر في سجلها.', tone: 'warn', icon: 'alert', ok: 'إغلاق التذكرة', input: { label: 'سبب الإغلاق', required: true, chips: ['حلت المشكلة من المكتب', 'المشترك ألغى البلاغ', 'بلاغ مكرر'] } }); if (why === false) return;
       t.status = 'closed'; t.closedAt = Date.now(); t.closedBy = ME.id; t.noCount = true; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: 'أغلقت التذكرة من المكتب مباشرة: ' + why }); save(); m.remove(); renderDesk(); }
     if (q('[data-reopen]')) { const why = await ask({ title: t.status === 'closed' ? `إعادة فتح التذكرة #${t.no}` : 'إعادة التذكرة إلى الفني', text: 'سيظهر السبب للفني في سجل التذكرة.', tone: 'warn', icon: 'alert', ok: 'إعادة التذكرة', input: { label: 'سبب الإعادة', required: true, chips: ['المشكلة ما زالت قائمة لدى المشترك', 'الإشارة ما زالت ضعيفة', 'لم يرفق ما يثبت الحل'] } }); if (why === false) return; t.status = 'prog'; delete t.closedAt; t.updates.push({ id: uid(), at: Date.now(), by: ME.id, kind: 'sys', text: 'أعيدت التذكرة: ' + why }); save(); m.remove(); renderDesk(); toast('أعيدت التذكرة إلى الفني'); }
@@ -142,7 +142,7 @@ function perf(mk) {
   R.sort((a, b) => b.score - a.score || b.s.net - a.s.net || (a.avg || 9e15) - (b.avg || 9e15)); R.forEach((r, i) => r.rank = i + 1); return R; }
 const medal = n => `<span class="rkb ${n <= 3 ? 'r' + n : ''}">${n}</span>`;
 let TCQ = '', TCS = 'score';
-function pTechs(el) { const mk = TECHM, R = perf(mk), top = R.filter(r => r.done).slice(0, 3);
+function pTechs(el) { needPer(TECHM); const mk = TECHM, R = perf(mk), top = R.filter(r => r.done).slice(0, 3);
   let RL = R.filter(r => !TCQ || r.u.name.includes(TCQ)); if (TCS === 'done') RL = RL.slice().sort((a, b) => b.done - a.done || a.rank - b.rank); if (TCS === 'speed') RL = RL.slice().sort((a, b) => (a.avg || 9e15) - (b.avg || 9e15));
   const totDone = R.reduce((a, r) => a + r.done, 0), allAvg = R.filter(r => r.avg), gAvg = allAvg.length ? allAvg.reduce((a, r) => a + r.avg, 0) / allAvg.length : 0;
   el.innerHTML = `<div class="ph"><div><h2>الفريق الفني</h2></div><span class="sp"></span>${perPick('tcP', mk)}${can('techs') ? `<button class="btn grad" data-act="addtech">${ic('plus')}إضافة فني</button>` : ''}</div>
@@ -211,7 +211,7 @@ function attDrawer(tid, mk) { const u = U(tid), s = techStats(tid, mk), L = attR
   const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 220); };
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-dclose]')) return close(); if (e.target.closest('[data-alundo]')) setTimeout(close, 50); const tb = e.target.closest('[data-trk]'); if (tb) trailView(tid, tb.dataset.trk); });
   document.body.appendChild(d); }
-function pAtt(el) { const today = dayKey(Date.now()), D = SUBD || today, pend = DB.alerts.filter(a => a.status === 'pending');
+function pAtt(el) { if (ATV === 'month') needPer(ATM); else if (SUBD) needPer(SUBD + '~' + SUBD); const today = dayKey(Date.now()), D = SUBD || today, pend = DB.alerts.filter(a => a.status === 'pending');
   el.innerHTML = `<div class="ph"><div><h2>الحضور والانصراف</h2></div><span class="sp"></span><div class="seg">${[['day', 'اليوم'], ['month', 'الشهر']].map(([k, n]) => `<button data-atv="${k}" class="${ATV === k ? 'on' : ''}">${n}</button>`).join('')}</div>${ATV === 'day' ? `<div class="chips at-q">${[['اليوم', today], ['أمس', dayKey(Date.now() - 864e5)]].map(([n, v]) => `<button class="chip ${D === v ? 'on' : ''}" data-atq="${v}">${n}</button>`).join('')}<button class="chip" data-atq="w7">آخر 7 أيام</button></div><input class="inp num" type="date" id="atD" value="${D}" max="${today}" style="width:auto">` : perPick('atP', ATM)}</div>
   ${pend.length ? `<div class="card" style="margin-bottom:16px"><div class="card-h"><h3>تنبيهات خدمة الموقع</h3></div>${pend.sort((a, b) => b.at - a.at).map(alertRow).join('')}</div>` : ''}
   ${ATV === 'day' ? attDay(D) : attMonthTbl(ATM)}`;
@@ -223,7 +223,7 @@ let SUBD = null;
 
 /* التقارير */
 let REPM = monthKey(Date.now());
-function pRep(el) { const rows = techs().map(u => [u, techStats(u.id, REPM)]), tot = rows.reduce((a, [, s]) => ({ c: a.c + s.closed, v: a.v + s.visits, d: a.d + s.ded, n: a.n + s.net, w: a.w + s.workMin, x: a.x + s.extraMin }), { c: 0, v: 0, d: 0, n: 0, w: 0, x: 0 });
+function pRep(el) { needPer(REPM); STORE.need('mov'); const rows = techs().map(u => [u, techStats(u.id, REPM)]), tot = rows.reduce((a, [, s]) => ({ c: a.c + s.closed, v: a.v + s.visits, d: a.d + s.ded, n: a.n + s.net, w: a.w + s.workMin, x: a.x + s.extraMin }), { c: 0, v: 0, d: 0, n: 0, w: 0, x: 0 });
   const months = []; for (let i = 0; i < 6; i++) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); months.push(monthKey(d.getTime())); }
   const T = DB.tickets.filter(t => inPer(t.at, REPM)), byF = {}; T.forEach(t => byF[t.fault] = (byF[t.fault] || 0) + 1); const fmx = Math.max(1, ...Object.values(byF));
   el.innerHTML = `<div class="ph"><div><h2>التقارير</h2></div><span class="sp"></span>${perPick('rpP', REPM)}<button class="btn grad" data-act="repview">${ic('eye')}معاينة وتصدير</button></div>
@@ -283,6 +283,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-cart]'))) return cartSheet(b.dataset.cart, b.dataset.mt || '');
   if ((b = q('[data-mvin]'))) return inSheet(b.dataset.mvin);
   if (q('[data-prices]')) return priceSheet();
+  if ((b = q('[data-older]'))) { b.disabled = true; b.textContent = 'جار التحميل…'; await STORE.hist(0); renderDesk(); return; }
   if ((b = q('[data-pay]'))) return paySheet(b.dataset.pay);
   if ((b = q('[data-paydel]'))) { const p = DB.pay.find(x => x.id === b.dataset.paydel); if (!p || !(await ask({ title: 'حذف التسديد', text: `سيرجع مبلغ ${fmtN(p.amt)} د.ع إلى ذمة ${esc(U(p.tid).name)}.`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.pay = DB.pay.filter(x => x !== p); logA(`حذف تسديد ${fmtN(p.amt)} د.ع من ${U(p.tid).name}`); save(); renderDesk(); return; }
   if (q('[data-finrep]')) return repView('pay');
@@ -551,7 +552,7 @@ let REPK = 'techs', REPP = '';
 function repView(kind) { REPK = kind || REPK; REPP = REPM; const td = dayKey(Date.now()); const months = []; for (let i = 0; i < 12; i++) { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - i); months.push(monthKey(x.getTime())); }
   document.querySelectorAll('.repm').forEach(x => x.remove());
   const m = document.createElement('div'); m.className = 'mdl repm';
-  const draw = () => { const d = repData(REPK, REPP); m.querySelector('.rp-body').innerHTML = repPaper(d); m._d = d; };
+  const draw = () => { needPer(REPP); if (['mats', 'cust', 'pay'].includes(REPK)) STORE.need('mov'); const d = repData(REPK, REPP); m.querySelector('.rp-body').innerHTML = repPaper(d); m._d = d; };
   m.innerHTML = `<div class="mbox wide rp-box"><div class="mh"><h3>معاينة التقرير</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div>
     <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب'], ['mats', 'صرف المواد'], ['cust', 'العهدة'], ['pay', 'المبالغ المستلمة'], ['work', 'أعمال الموظفين']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><span class="rp-per">${perPick('rpVP', REPP)}</span></div>
     <div class="rp-body mb"></div>

@@ -5,7 +5,7 @@ const CALL_RES = { solved: ['حل بالاتصال', 'res'], ticket: ['فتح ت
 const staffUsers = () => DB.users.filter(u => u.role !== 'tech' && !u.off);
 
 /* نافذة تكت عمل */
-function callSheet(pre) { let PICK = null, dir = 'in', res = 'solved';
+function callSheet(pre) { STORE.need('subs'); let PICK = null, dir = 'in', res = 'solved';
   const m = modal('تكت عمل جديد', `<div class="fld sp-w"><div class="inp-ic">${ic('srch')}<input class="inp" id="cQ" placeholder="ابحث عن مشترك مسجل بالاسم أو الهاتف أو اليوزر"></div><div class="sp-l"></div></div><div id="cPk"></div>
     <div class="grid2"><div class="fld"><label>اسم المشترك <i>*</i></label><input class="inp" id="cN"></div><div class="fld"><label>رقم الهاتف <i>*</i></label><input class="inp num" id="cP" inputmode="tel" placeholder="07xxxxxxxxx" style="text-align:right"></div></div>
     <div class="fld"><label>نوع الاتصال</label><div class="seg" id="cDir"><button data-dir="in" class="on">${ic('call')}وارد من المشترك</button><button data-dir="out">${ic('call')}صادر من المكتب</button></div></div>
@@ -43,7 +43,7 @@ const isCmp = c => c && c.reason === 'شكوى';
 const cmpOpen = c => isCmp(c) && !c.cdone;
 const folOpen = c => c && c.result === 'follow' && !c.done;
 const workBadge = () => DB.calls.filter(c => cmpOpen(c) || folOpen(c)).length;
-function pWork(el) { const today = dayKey(Date.now()), P = WKP || today + '~' + today, all = can('work'), W = works().filter(w => all || w.by === ME.id); if (!all) WKU = '';
+function pWork(el) { if (WKP) needPer(WKP); else needPer(dayKey(Date.now()) + '~' + dayKey(Date.now())); const today = dayKey(Date.now()), P = WKP || today + '~' + today, all = can('work'), W = works().filter(w => all || w.by === ME.id); if (!all) WKU = '';
   const S = staffUsers().filter(u => all || u.id === ME.id).map(u => ({ u, m: wkStats(W, u.id, P), pend: DB.calls.filter(c => c.by === u.id && c.result === 'follow' && !c.done).length })).sort((a, b) => b.m.all - a.m.all);
   const Wt = W.filter(w => inPer(w.at, P)), pend = DB.calls.filter(c => c.result === 'follow' && !c.done && (all || c.by === ME.id)).length;
   const match = w => WKF === 'all' || (WKF === 'open' ? wkIsOpen(w) : w.k === WKF), iso = w => w.c && (isCmp(w.c) || w.k === 'follow');

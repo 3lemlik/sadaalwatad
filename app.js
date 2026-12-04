@@ -38,6 +38,8 @@ function perRange(k) { const p = s => s.split('-').map(Number); if (!isRange(k))
   const [a, b] = k.split('~'), [y1, m1, d1] = p(a), [y2, m2, d2] = p(b); return [new Date(y1, m1 - 1, d1).getTime(), new Date(y2, m2 - 1, d2 + 1).getTime()]; }
 const inPer = (ts, k) => { if (!k) return true; if (!ts) return false; if (!isRange(k)) return monthKey(ts) === k; const [s, e] = perRange(k); return ts >= s && ts < e; };
 const perDayIn = (day, k) => isRange(k) ? day >= k.slice(0, 10) && day <= k.slice(11) : day.slice(0, 7) === k;
+/* يطلب السجلات الأقدم إذا الفترة تبدي قبل فترة التحميل */
+function needPer(k) { if (typeof STORE === 'undefined' || !STORE.hist) return; STORE.hist(k ? perRange(k)[0] : 0); }
 function perName(k) { if (!k) return 'كل الفترات'; if (!isRange(k)) { const [Y, M] = k.split('-').map(Number); return `${MON[M - 1]} ${Y}`; } const f = s => `${+s.slice(8)}/${+s.slice(5, 7)}/${s.slice(0, 4)}`; return k.slice(0, 10) === k.slice(11) ? `يوم ${f(k.slice(0, 10))}` : `من ${f(k.slice(0, 10))} إلى ${f(k.slice(11))}`; }
 /* أيام الدوام المكافئة = ساعات العمل ÷ ساعات الشفت */
 const dayEq = s => { const v = s.shiftMin > 0 ? s.workMin / s.shiftMin : 0; return v ? String(Math.round(v * 10) / 10) : '0'; };
