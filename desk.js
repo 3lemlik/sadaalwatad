@@ -26,7 +26,7 @@ function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = D
   $('#gq').onkeydown = e => { if (e.key === 'Enter') { TF.q = e.target.value.trim(); TF.st = 'all'; go('tickets'); } };
   renderPage(); }
 function go(p) { PG = p; $('#desk') && $('#desk').classList.remove('navopen'); $('.scrim') && $('.scrim').remove(); renderDesk(); window.scrollTo(0, 0); }
-function renderPage() { setTimeout(() => { if (PG === 'dash') teamMapMount(); }, 0); const el = $('#page'); if (['mats', 'fin', 'subs'].includes(PG)) { STORE.need('mov'); STORE.need('subs'); } if (!NAV().some(n => n[0] === PG)) PG = 'dash'; ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, fin: pFin, mats: pMats, ann: pAnn, subs: pSubs, work: pWork }[PG] || pDash)(el); }
+function renderPage() { if (PG !== 'dash' && TMFS) { TMFS = false; document.body.classList.remove('tmfs'); } setTimeout(() => { if (PG === 'dash') teamMapMount(); }, 0); const el = $('#page'); if (['mats', 'fin', 'subs'].includes(PG)) { STORE.need('mov'); STORE.need('subs'); } if (!NAV().some(n => n[0] === PG)) PG = 'dash'; ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, fin: pFin, mats: pMats, ann: pAnn, subs: pSubs, work: pWork }[PG] || pDash)(el); }
 
 /* لوحة المتابعة */
 function pDash(el) { const T = DB.tickets, today = dayKey(Date.now()), open = T.filter(t => t.status === 'open'), prog = T.filter(t => t.status === 'prog'), res = T.filter(t => t.status === 'res');
@@ -294,6 +294,8 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-cart]'))) return cartSheet(b.dataset.cart, b.dataset.mt || '');
   if ((b = q('[data-mvin]'))) return inSheet(b.dataset.mvin);
   if (q('[data-prices]')) return priceSheet();
+  if ((b = q('[data-tmfs]'))) { TMFS = !TMFS; const c = b.closest('.tmap-c'); c.classList.toggle('fs', TMFS); document.body.classList.toggle('tmfs', TMFS); b.querySelector('span').textContent = TMFS ? 'تصغير' : 'ملء الشاشة'; if (TMAP && TMAP.map) setTimeout(() => TMAP.map.invalidateSize(), 60); return; }
+  if ((b = q('[data-tmf]'))) { TMF = b.dataset.tmf; document.querySelectorAll('[data-tmf]').forEach(x => x.classList.toggle('on', x === b)); if (TMAP) { TMAP.fit = false; if (TMAP.map) TMAP.map.closePopup(); } teamMapMount(); return; }
   if ((b = q('[data-lvdel]'))) { const x = DB.alerts.find(a => a.id === b.dataset.lvdel); if (!x || !(await ask({ title: 'حذف بلاغ الغياب', text: `بلاغ ${esc(U(x.tid).name)} ليوم ${x.day}. إذا حذفته ما ينحسب غياب.`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.alerts = DB.alerts.filter(a => a !== x); logA(`حذف بلاغ غياب ${U(x.tid).name} ليوم ${x.day}`); save(); renderDesk(); return; }
   if ((b = q('[data-older]'))) { b.disabled = true; b.textContent = 'جار التحميل…'; await STORE.hist(0); renderDesk(); return; }
   if ((b = q('[data-pay]'))) return paySheet(b.dataset.pay);
@@ -436,20 +438,24 @@ async function notrkCheck() { if (NTBUSY || !ME || ME.role === 'tech' || !FS) re
   finally { NTBUSY = false; } }
 setInterval(notrkCheck, 60000);
 /* خريطة الفريق الفني بالرئيسية: آخر موقع لكل فني بالدوام، تتحدث بدون ما تنعاد الخريطة */
-let TMAP = null;
-function teamMapCard() { return `<div class="card tmap-c" style="margin-bottom:18px"><div class="card-h"><h3>خريطة الفريق الفني</h3><small id="tmS"></small><span class="sp"></span><small class="hint">آخر موقع مسجل لكل فني بالدوام</small></div><div class="tmap-w" id="tmW"></div></div>`; }
+let TMAP = null, TMF = '', TMFS = false;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && TMFS) { const b = document.querySelector('[data-tmfs]'); if (b) b.click(); } });
+function teamMapCard() { const T = techs().filter(u => techDay(u).duty);
+  return `<div class="card tmap-c ${TMFS ? 'fs' : ''}" style="margin-bottom:18px"><div class="card-h"><h3>خريطة الفريق الفني</h3><small id="tmS"></small><span class="sp"></span><small class="hint hm">آخر موقع مسجل لكل فني بالدوام</small><button class="btn sec sm" data-tmfs>${ic('map')}<span>${TMFS ? 'تصغير' : 'ملء الشاشة'}</span></button></div>
+  <div class="tmap-f">${T.length ? `<button class="chip ${!TMF ? 'on' : ''}" data-tmf="">الكل <span class="num">${T.length}</span></button>${T.map(u => { const l = (DB.presence[u.id] || {}).loc, has = l && dayKey(l.at) === dayKey(Date.now()); return `<button class="chip ${TMF === u.id ? 'on' : ''} ${has ? '' : 'nl'}" data-tmf="${u.id}" ${has ? '' : 'title="لم يسجل موقعا اليوم"'}>${esc(u.name)}</button>`; }).join('')}` : '<span class="hint">لا يوجد فني في الدوام</span>'}</div><div class="tmap-w" id="tmW"></div></div>`; }
 async function teamMapMount() { const W = $('#tmW'); if (!W) return; if (!TMAP) { TMAP = { el: document.createElement('div'), mk: {} }; TMAP.el.className = 'tmap'; TMAP.el.innerHTML = '<div class="map-l">جار تحميل الخريطة…</div>'; }
   W.appendChild(TMAP.el); let L; try { L = await loadMap(); } catch (x) { TMAP.el.querySelector('.map-l') && (TMAP.el.querySelector('.map-l').textContent = x.message); return; }
   if (!TMAP.map) { TMAP.el.innerHTML = ''; TMAP.map = L.map(TMAP.el, { zoomControl: true }); tiles(L).addTo(TMAP.map); const o = DB.settings.office; if (o && o.set) L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(TMAP.map).bindPopup('<b>المكتب</b>'); TMAP.zone = drawZone(L, TMAP.map); TMAP.fit = false;
     TMAP.map.on('popupopen', e => { const b = e.popup.getElement().querySelector('[data-trv]'); if (b) b.onclick = () => trailView(b.dataset.trv, dayKey(Date.now())); }); }
   setTimeout(() => TMAP.map.invalidateSize(), 50);
-  const today = dayKey(Date.now()), R = techs().map(u => ({ u, l: (DB.presence[u.id] || {}).loc, d: techDay(u) })).filter(r => r.d.duty && r.l && dayKey(r.l.at) === today), seen = {};
+  const today = dayKey(Date.now()), R = techs().filter(u => !TMF || u.id === TMF).map(u => ({ u, l: (DB.presence[u.id] || {}).loc, d: techDay(u) })).filter(r => r.d.duty && r.l && dayKey(r.l.at) === today), seen = {};
   R.forEach(({ u, l, d }) => { seen[u.id] = 1; const out = zoneOn() && !inZone(l.lat, l.lng), cls = out ? 'out' : d.st === 'busy' ? 'busy' : 'free', html = `<span class="tpin ${cls}"><b>${esc(initials(u.name))}</b></span>`;
     const pop = `<div class="mpop"><b>${esc(u.name)}</b>${d.st === 'busy' ? 'مشغول بتذكرة' : 'متاح'}${out ? ' · خارج المنطقة' : ''}<small>آخر موقع ${hm(l.at)}</small><button class="btn soft sm" data-trv="${u.id}" style="margin-top:6px">التنقلات</button></div>`;
     let k = TMAP.mk[u.id]; if (!k) k = TMAP.mk[u.id] = L.marker([l.lat, l.lng], { icon: L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -16] }) }).addTo(TMAP.map).bindPopup(pop);
     else { k.setLatLng([l.lat, l.lng]); k.setIcon(L.divIcon({ className: '', html, iconSize: [34, 34], iconAnchor: [17, 17], popupAnchor: [0, -16] })); k.setPopupContent(pop); } });
   Object.keys(TMAP.mk).forEach(id => { if (!seen[id]) { TMAP.mk[id].remove(); delete TMAP.mk[id]; } });
-  const s = $('#tmS'); if (s) s.textContent = R.length ? `${R.length} فني على الخريطة` : 'لا توجد مواقع اليوم';
+  const s = $('#tmS'); if (s) s.textContent = TMF ? (R.length ? `آخر موقع ${hm(R[0].l.at)}` : 'لم يسجل موقعا اليوم') : R.length ? `${R.length} فني على الخريطة` : 'لا توجد مواقع اليوم';
+  if (TMF && R.length && !TMAP.fit) { TMAP.map.setView([R[0].l.lat, R[0].l.lng], 16); setTimeout(() => TMAP.mk[TMF] && TMAP.mk[TMF].openPopup(), 300); TMAP.fit = true; }
   if (!TMAP.fit) { const P = R.map(r => [r.l.lat, r.l.lng]), o = DB.settings.office; if (o && o.set) P.push([o.lat, o.lng]); if (P.length > 1) TMAP.map.fitBounds(P, { padding: [40, 40], maxZoom: 15 }); else if (P.length) TMAP.map.setView(P[0], 14); else TMAP.map.setView([31.31, 45.28], 12); TMAP.fit = true; } }
 function availCard() { const A = techs().map(techDay), ord = { free: 0, busy: 1, off: 2 }; A.sort((x, y) => ord[x.st] - ord[y.st] || x.u.name.localeCompare(y.u.name, 'ar'));
   const n = k => A.filter(r => r.st === k).length, L = A.filter(r => AVF === 'all' || r.st === AVF), MAX = 6, show = AVX ? L : L.slice(0, MAX);
