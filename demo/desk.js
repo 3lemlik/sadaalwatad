@@ -446,7 +446,7 @@ function teamMapCard() { const T = techs().filter(u => techDay(u).duty);
 async function teamMapMount() { const W = $('#tmW'); if (!W) return; if (!TMAP) { TMAP = { el: document.createElement('div'), mk: {} }; TMAP.el.className = 'tmap'; TMAP.el.innerHTML = '<div class="map-l">جار تحميل الخريطة…</div>'; }
   W.appendChild(TMAP.el); let L; try { L = await loadMap(); } catch (x) { TMAP.el.querySelector('.map-l') && (TMAP.el.querySelector('.map-l').textContent = x.message); return; }
   if (!TMAP.map) { TMAP.el.innerHTML = ''; TMAP.map = L.map(TMAP.el, { zoomControl: true }); tiles(L).addTo(TMAP.map); const o = DB.settings.office; if (o && o.set) L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(TMAP.map).bindPopup('<b>المكتب</b>'); TMAP.zone = drawZone(L, TMAP.map); TMAP.fit = false;
-    TMAP.map.on('popupopen', e => { const b = e.popup.getElement().querySelector('[data-trv]'); if (b) b.onclick = () => trailView(b.dataset.trv, dayKey(Date.now())); }); }
+    TMAP.map.on('popupopen', e => { const b = e.popup.getElement().querySelector('[data-trv]'); if (b) b.onclick = () => { if (TMFS) { const f = document.querySelector('[data-tmfs]'); if (f) f.click(); } trailView(b.dataset.trv, dayKey(Date.now())); }; }); }
   setTimeout(() => TMAP.map.invalidateSize(), 50);
   const today = dayKey(Date.now()), R = techs().filter(u => !TMF || u.id === TMF).map(u => ({ u, l: (DB.presence[u.id] || {}).loc, d: techDay(u) })).filter(r => r.d.duty && r.l && dayKey(r.l.at) === today), seen = {};
   R.forEach(({ u, l, d }) => { seen[u.id] = 1; const out = zoneOn() && !inZone(l.lat, l.lng), cls = out ? 'out' : d.st === 'busy' ? 'busy' : 'free', html = `<span class="tpin ${cls}"><b>${esc(initials(u.name))}</b></span>`;
