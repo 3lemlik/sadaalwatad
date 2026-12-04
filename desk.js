@@ -310,7 +310,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-avx]'))) { AVX = !AVX; return renderDesk(); }
   if ((b = q('[data-alundo]'))) { const a = DB.alerts.find(x => x.id === b.dataset.alundo); if (!a) return; if (!(await ask({ title: 'التراجع عن القرار', text: `سيعود تنبيه ${esc(U(a.tid).name)} إلى «بانتظار القرار»${a.status === 'absent' ? ' ويلغى احتساب الغياب' : ''}.`, tone: 'warn', icon: 'back', ok: 'تراجع' }))) return;
     logA(`تراجع عن ${a.status === 'absent' ? 'احتساب غياب' : 'تجاوز تنبيه'} ${U(a.tid).name}`); a.status = 'pending'; delete a.by; save(); toast('تم التراجع'); return renderDesk(); }
-  if ((b = q('[data-trv]'))) return trailView(b.dataset.trv, dayKey(Date.now()));
+  if ((b = q('[data-trv]'))) { if (TMFS) { const f = document.querySelector('[data-tmfs]'); if (f) f.click(); } if (TMAP && TMAP.map) TMAP.map.closePopup(); document.querySelectorAll('.mdl.mapm').forEach(x => x.remove()); return trailView(b.dataset.trv, dayKey(Date.now())); }
   if ((b = q('[data-uedit]'))) return accSheet(U(b.dataset.uedit));
   if ((b = q('[data-uoff]'))) { const u = U(b.dataset.uoff); if (!u.id) return; u.off = !u.off; logA(`${u.off ? 'إيقاف' : 'تفعيل'} حساب ${u.name}`); save(); return renderDesk(); }
   if ((b = q('[data-dded]'))) { if (!(await ask({ title: 'إلغاء الخصم', text: 'ستعود التذاكر المخصومة إلى رصيد الفني.', tone: 'warn', icon: 'alert', ok: 'إلغاء الخصم', cancel: 'رجوع' }))) return; DB.ded = DB.ded.filter(d => d.id !== b.dataset.dded); save(); return renderDesk(); }
@@ -446,7 +446,7 @@ function teamMapCard() { const T = techs().filter(u => techDay(u).duty);
 async function teamMapMount() { const W = $('#tmW'); if (!W) return; if (!TMAP) { TMAP = { el: document.createElement('div'), mk: {} }; TMAP.el.className = 'tmap'; TMAP.el.innerHTML = '<div class="map-l">جار تحميل الخريطة…</div>'; }
   W.appendChild(TMAP.el); let L; try { L = await loadMap(); } catch (x) { TMAP.el.querySelector('.map-l') && (TMAP.el.querySelector('.map-l').textContent = x.message); return; }
   if (!TMAP.map) { TMAP.el.innerHTML = ''; TMAP.map = L.map(TMAP.el, { zoomControl: true }); tiles(L).addTo(TMAP.map); const o = DB.settings.office; if (o && o.set) L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(TMAP.map).bindPopup('<b>المكتب</b>'); TMAP.zone = drawZone(L, TMAP.map); TMAP.fit = false;
-    TMAP.map.on('popupopen', e => { const b = e.popup.getElement().querySelector('[data-trv]'); if (b) b.onclick = () => { if (TMFS) { const f = document.querySelector('[data-tmfs]'); if (f) f.click(); } trailView(b.dataset.trv, dayKey(Date.now())); }; }); }
+ }
   setTimeout(() => TMAP.map.invalidateSize(), 50);
   const today = dayKey(Date.now()), R = techs().filter(u => !TMF || u.id === TMF).map(u => ({ u, l: (DB.presence[u.id] || {}).loc, d: techDay(u) })).filter(r => r.d.duty && r.l && dayKey(r.l.at) === today), seen = {};
   R.forEach(({ u, l, d }) => { seen[u.id] = 1; const out = zoneOn() && !inZone(l.lat, l.lng), cls = out ? 'out' : d.st === 'busy' ? 'busy' : 'free', html = `<span class="tpin ${cls}"><b>${esc(initials(u.name))}</b></span>`;
