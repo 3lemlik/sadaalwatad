@@ -38,7 +38,7 @@ service cloud.firestore {
       allow update: if staff()
         || (tech() && resource.data.techId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updates', 'status', 'rx', 'postponed', 'mats', 'noMats'])
-            && request.resource.data.status in ['prog', 'res'])
+            && request.resource.data.status in ['open', 'prog', 'res'])
         || (tech() && resource.data.techId == null && request.resource.data.techId == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['techId', 'updates']));
       allow delete: if can('tkdel');
