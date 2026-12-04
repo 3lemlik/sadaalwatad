@@ -1,0 +1,48 @@
+/* ===== الإشعارات: Firebase Cloud Messaging + Worker على Cloudflare ===== */
+const pushCfg = () => { const p = DB.settings.push || {}; return { vapid: (p.vapid || '').trim(), worker: (p.worker || '').trim().replace(/\/$/, '') }; };
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function pushState() { if (!pushSupported()) return IS_IOS && !isStandalone() ? 'ios-home' : 'unsupported'; const c = pushCfg(); if (!c.vapid || !c.worker) return 'nosetup';
+  if (Notification.permission === 'denied') return 'denied'; return Notification.permission === 'granted' ? 'on' : 'ask'; }
+let PUSHBUSY = false;
+function loadMsg() { if (window.firebase && firebase.messaging) return Promise.resolve(); return new Promise((r, j) => { const s = document.createElement('script'); s.src = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js'; s.onload = r; s.onerror = () => j(new Error('تعذر تحميل خدمة الإشعارات')); document.head.appendChild(s); }); }
+async function pushEnable(ask) { if (PUSHBUSY || !ME) return pushState(); const st = pushState(); if (!['ask', 'on'].includes(st)) return st;
+  if (ask && Notification.permission === 'default') { const p = await Notification.requestPermission(); if (p !== 'granted') return p === 'denied' ? 'denied' : 'ask'; }
+  if (Notification.permission !== 'granted') return 'ask'; PUSHBUSY = true;
+  try { await loadMsg(); const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register('sw.js')); await navigator.serviceWorker.ready;
+    const tok = await firebase.messaging().getToken({ vapidKey: pushCfg().vapid, serviceWorkerRegistration: reg }); if (!tok) return 'err';
+    const k = 'push_tok_' + ME.id; if (localStorage.getItem(k) !== tok) { const r = FS.doc('push/' + ME.id), d = await r.get(), old = (d.exists && d.data().tokens) || [];
+      await r.set({ tokens: [tok].concat(old.filter(x => x !== tok)).slice(0, 5), at: Date.now(), role: ME.role }); localStorage.setItem(k, tok); }
+    return 'on'; } catch (e) { console.warn('push', e); return 'err'; } finally { PUSHBUSY = false; } }
+/* إرسال إشعار: to قائمة حسابات، و '@staff' يعني كل المدراء والموظفين */
+async function notify(to, title, body, url, tag, self) { const c = pushCfg(); if (!c.worker || !AUTH || !AUTH.currentUser) return null; const ids = [...new Set(to)].filter(x => x && (self || x !== ME.id)); if (!ids.length) return null;
+  try { const t = await AUTH.currentUser.getIdToken(); const r = await fetch(c.worker + '/notify', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify({ to: ids, title, body, url: url || './', tag: tag || '', self: !!self }) }); return await r.json(); }
+  catch (e) { console.warn('notify', e); return null; } }
+/* أحداث الحفظ: يرسلها الجهاز اللي سوى التغيير بس */
+function pushEvents(ev) { if (!ev.length || !pushCfg().worker) return; const tkb = t => `${t.sub && t.sub.name || ''}${t.type ? ' · ' + t.type : ''}`;
+  ev.forEach(e => { const t = e.t;
+    if (e.k === 'assign') notify([t.techId], `تذكرة جديدة #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
+    else if (e.k === 'back') notify([t.techId], `أعيدت إليك التذكرة #${t.no}`, e.txt || tkb(t), './?tk=' + t.id, 'tk' + t.id);
+    else if (e.k === 'pool') notify(e.techs, `تذكرة بانتظار فني #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
+    else if (e.k === 'reply') { const res = e.u.kind === 'res', by = U(t.by); notify(res || !by || by.role === 'tech' ? ['@staff'] : [t.by, ...(isPost(t) ? ['@staff'] : [])], res ? `حلت التذكرة #${t.no} وتنتظر التأكيد` : `رد الفني على التذكرة #${t.no}`, `${ME.name}: ${noH(e.u.text || '')}`.slice(0, 200), './?tk=' + t.id, 'tk' + t.id); }
+    else if (e.k === 'lr') notify(e.r.techs, 'طلب تسجيل الموقع', 'المكتب يطلب تسجيل موقعك الآن، افتح التطبيق', './?lr=1', 'lr'); }); }
+/* تحليل التغييرات قبل الحفظ */
+function pushDiff(col, oldS, o) { if (col === 'locreq') return !oldS && ME.role !== 'tech' ? [{ k: 'lr', r: o }] : [];
+  if (col !== 'tickets') return []; const old = oldS ? JSON.parse(oldS) : null, E = [];
+  if (ME.role !== 'tech') {
+    if (o.techId && (!old || old.techId !== o.techId)) E.push({ k: 'assign', t: o });
+    else if (o.techId && old && ['res', 'closed'].includes(old.status) && ['open', 'prog'].includes(o.status)) { const x = o.updates.filter(u => u.kind === 'sys').pop(); E.push({ k: 'back', t: o, txt: x && noH(x.text) }); }
+    if (!old && !o.techId && typeof dutyTechs === 'function') { const T = dutyTechs().map(u => u.id); if (T.length) E.push({ k: 'pool', t: o, techs: T }); }
+  } else if (old) { const seen = new Set((old.updates || []).map(u => u.id)); (o.updates || []).filter(u => !seen.has(u.id) && u.by === ME.id && ['upd', 'arr', 'res'].includes(u.kind)).forEach(u => E.push({ k: 'reply', t: o, u }));
+    if (o.postponed && (!old.postponed || old.postponed.at !== o.postponed.at)) E.push({ k: 'reply', t: o, u: { kind: 'upd', text: 'أجل التذكرة: ' + (o.postponed.reason || '') } }); }
+  return E; }
+/* فتح الرابط اللي بالإشعار */
+let PUSHURL = (() => { try { const q = new URLSearchParams(location.search); const v = { tk: q.get('tk'), lr: q.get('lr') }; if (v.tk || v.lr) history.replaceState(null, '', location.pathname); return v; } catch (e) { return {}; } })();
+function pushOpen() { if (!ME) return; const v = PUSHURL; if (v.lr) { v.lr = null; if (window.lrAnswer) setTimeout(lrAnswer, 800); }
+  if (v.tk && DB.tickets.some(t => t.id === v.tk)) { const id = v.tk; v.tk = null; if (ME.role === 'tech') { TT = id; TANIM = null; renderTech(); } else if (!document.querySelector('.mdl')) ticketView(id); } }
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.url) { try { const q = new URL(e.data.url, location.href).searchParams; PUSHURL = { tk: q.get('tk'), lr: q.get('lr') }; pushOpen(); } catch (x) { } } });
+/* بطاقة تفعيل الإشعارات */
+function pushCard(where) { const st = pushState(); if (st === 'on' || st === 'nosetup' || st === 'unsupported') return '';
+  const txt = st === 'denied' ? 'الإشعارات مرفوضة على هذا الجهاز، فعلها من إعدادات الموبايل للتطبيق' : st === 'ios-home' ? 'ثبت التطبيق على الشاشة الرئيسية حتى توصلك الإشعارات' : where === 'tech' ? 'فعل الإشعارات حتى توصلك التذاكر وطلبات الموقع' : 'فعل الإشعارات على هذا الجهاز حتى توصلك ردود الفنيين';
+  return `<div class="card push-c ${where}">${ic('bell')}<span>${txt}</span>${st === 'ask' ? `<button class="btn grad sm" data-pushon>تفعيل</button>` : ''}</div>`; }
+document.addEventListener('click', async e => { const b = e.target.closest('[data-pushon]'); if (!b) return; b.disabled = true; const r = await pushEnable(true);
+  toast(r === 'on' ? 'تفعلت الإشعارات' : r === 'denied' ? 'رفضت الإشعارات، فعلها من الإعدادات' : 'ما تفعلت الإشعارات، حاول مرة ثانية', r === 'on' ? 'ok' : 'bad'); ME.role === 'tech' ? renderTech() : renderDesk(); });

@@ -71,6 +71,9 @@ service cloud.firestore {
         && request.resource.data.resp.diff(resource.data.resp).affectedKeys().hasOnly([request.auth.uid]));
       allow delete: if admin();
     }
+    match /push/{uid} {
+      allow read, write: if signed() && request.auth.uid == uid;
+    }
     match /trk/{id} {
       allow read: if staff() || (tech() && own(resource.data));
       allow create: if tech() && request.resource.data.tid == request.auth.uid;
