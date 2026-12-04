@@ -2,8 +2,8 @@
    البيانات تبقى بنفس شكل DB في الذاكرة، والحفظ يرسل فقط ما تغير. */
 const DOMAIN = 'sadaalwatad.app';
 const emailOf = u => String(u).trim().toLowerCase() + '@' + DOMAIN;
-const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov', 'ann', 'subs', 'calls'];
-const DELETABLE = ['tickets', 'ded', 'mov', 'ann', 'subs', 'calls'];
+const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov', 'ann', 'subs', 'calls', 'locreq', 'pay', 'cmts'];
+const DELETABLE = ['tickets', 'ded', 'mov', 'ann', 'subs', 'calls', 'pay'];
 const PHC = {};
 let FBA = null, AUTH = null, FS = null;
 
@@ -38,6 +38,8 @@ const STORE = {
     this.reset(); const now = Date.now(), D = 864e5, staff = me.role !== 'tech', c = n => FS.collection(n);
     this.listen('users', c('users'));
     this.unsubs.push(FS.doc('settings/main').onSnapshot(s => { if (s.exists) { DB.settings = Object.assign(DB.settings, s.data()); this.knownSet = stable(DB.settings); } this.changed(); }, e => this.err(e)));
+    this.unsubs.push(FS.doc('prices/sale').onSnapshot(s => { DB.sale = s.exists ? Object.assign({ items: {} }, s.data()) : { items: {} }; this.changed(); }, e => this.err(e, 'sale')));
+    DB.prices = { items: {} }; if (me.role === 'admin' || (me.role === 'office' && me.perms && me.perms.price)) this.unsubs.push(FS.doc('prices/main').onSnapshot(s => { DB.prices = s.exists ? Object.assign({ items: {} }, s.data()) : { items: {} }; this.changed(); }, e => this.err(e, 'prices')));
     if (staff) {
       this.listen('tickets', c('tickets').where('at', '>=', now - 400 * D));
       this.listen('att', c('att').where('day', '>=', dayKey(now - 100 * D)));
@@ -45,31 +47,37 @@ const STORE = {
       this.listen('ded', c('ded').where('at', '>=', now - 400 * D));
       this.listen('log', c('log').orderBy('at', 'desc').limit(3000));
       this.listen('mov', c('mov'));
+      this.listen('pay', c('pay').where('at', '>=', now - 400 * D));
+      this.listen('cmts', c('cmts').where('at', '>=', now - 400 * D));
       this.listen('subs', c('subs'));
       this.listen('calls', c('calls').where('at', '>=', now - 400 * D));
       this.listen('ann', c('ann').orderBy('at', 'desc').limit(200));
+      this.listen('locreq', c('locreq').where('at', '>=', now - 3 * D));
       this.unsubs.push(c('presence').onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') delete DB.presence[ch.doc.id]; else DB.presence[ch.doc.id] = ch.doc.data(); }); this.changed(); }, e => this.err(e)));
     } else {
-      ['tickets', 'att', 'alerts', 'ded', 'mov'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
+      ['tickets', 'att', 'alerts', 'ded', 'mov', 'pay'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
+      this.listen('cmts', c('cmts').where('techId', '==', me.id));
       this.listen('tickets', c('tickets').where('techId', '==', null), 'pool');
       this.listen('ann', c('ann').where('aud', 'array-contains', 'all'), 'ann-all');
       this.listen('ann', c('ann').where('aud', 'array-contains', me.id), 'ann-me');
+      this.listen('locreq', c('locreq').where('techs', 'array-contains', me.id));
     }
   },
   changed() { clearTimeout(this.rTimer); this.rTimer = setTimeout(() => window.onData && onData(), 250); },
   errShown: {},
   err(e, col) { console.warn(col, e); if (!e || e.code !== 'permission-denied' || this.errShown[col]) return; this.errShown[col] = 1; const N = { ann: 'التبليغات', mov: 'المواد والعهدة', tickets: 'التذاكر', att: 'الحضور', alerts: 'التنبيهات', ded: 'الخصومات', log: 'السجل', users: 'الحسابات' };
-    toast(`تعذر تحميل ${N[col] || 'البيانات'}: قواعد الحماية في Firebase غير محدّثة`, 'bad'); },
+    toast(`تعذر تحميل ${N[col] || 'البيانات'}: قواعد الحماية في Firebase غير محدثة`, 'bad'); },
   /* الحفظ: يقارن كل عنصر بآخر نسخة معروفة ويرسل المتغير فقط */
   async save() {
-    if (!FS || !ME) return; const ops = [];
+    if (!FS || !ME) return; const ops = [], ev = [];
     DB.tickets.forEach(t => (t.updates || []).forEach(u => { if (u.photo && u.photo.startsWith('data:')) { const pid = uid() + uid(); PHC[pid] = u.photo; u.phb = u.photo.length; ops.push(['set', 'photos/' + pid, { d: u.photo, tk: t.id, by: ME.id, at: Date.now() }]); u.photo = 'ph:' + pid; } }));
     COLS.forEach(col => { const K = this.known[col] || (this.known[col] = {}), seen = {};
-      DB[col].forEach(o => { if (!o.id) o.id = uid() + uid(); seen[o.id] = 1; const s = stable(o); if (K[o.id] !== s) { ops.push(['set', col + '/' + o.id, clean(o)]); K[o.id] = s; } });
+      DB[col].forEach(o => { if (!o.id) o.id = uid() + uid(); seen[o.id] = 1; const s = stable(o); if (K[o.id] !== s) { try { if (window.pushDiff) ev.push(...pushDiff(col, K[o.id], o)); } catch (e) { console.warn(e); } ops.push(['set', col + '/' + o.id, clean(o)]); K[o.id] = s; } });
       if (DELETABLE.includes(col)) Object.keys(K).forEach(id => { if (!seen[id]) { ops.push(['del', col + '/' + id]); delete K[id]; } }); });
     const ss = stable(DB.settings); if (ss !== this.knownSet && (ME.role === 'admin' || (ME.perms && (ME.perms.set || ME.perms.mats)))) { ops.push(['set', 'settings/main', clean(DB.settings)]); this.knownSet = ss; }
     for (let i = 0; i < ops.length; i += 400) { const b = FS.batch(); ops.slice(i, i + 400).forEach(([k, p, d]) => k === 'set' ? b.set(FS.doc(p), d) : b.delete(FS.doc(p)));
-      try { await b.commit(); } catch (e) { console.warn(e); toast(e.code === 'permission-denied' ? 'لم يحفظ التعديل: لا تملك الصلاحية' : 'تعذر الحفظ، تحقق من الاتصال', 'bad'); } }
+      try { await b.commit(); } catch (e) { console.warn(e); ev.length = 0; toast(e.code === 'permission-denied' ? 'لم يحفظ التعديل: لا تملك الصلاحية' : 'تعذر الحفظ، تحقق من الاتصال', 'bad'); } }
+    if (ev.length && window.pushEvents) pushEvents(ev);
   },
   async delPhotos(ids) { for (let i = 0; i < ids.length; i += 400) { const b = FS.batch(); ids.slice(i, i + 400).forEach(id => { b.delete(FS.doc('photos/' + id)); delete PHC[id]; }); await b.commit(); } },
   async nextNo() { const r = FS.doc('meta/counter'); return FS.runTransaction(async tx => { const s = await tx.get(r), n = (s.exists ? s.data().no : 1000) + 1; tx.set(r, { no: n }); return n; }); },
@@ -80,8 +88,8 @@ const STORE = {
     const u = Object.assign({}, profile, { id, user: user.toLowerCase() }); DB.users.push(u); await this.save(); return u;
   },
   /* إشارة الاتصال: يرسلها تطبيق الفني وهو مفتوح */
-  ping(st) { if (!FS || !ME || ME.role !== 'tech') return; FS.doc('presence/' + ME.id).set({ at: Date.now(), st: st || 'on', geo: window.GEO || '?' }).catch(() => { }); },
-  /* النسخ الاحتياطي: كل المجموعات كاملة وليس فقط ما هو محمّل في الشاشة */
+  ping(st) { if (!FS || !ME || ME.role !== 'tech') return; FS.doc('presence/' + ME.id).set({ at: Date.now(), st: st || 'on', geo: window.GEO || '?' }, { merge: true }).catch(() => { }); },
+  /* النسخ الاحتياطي: كل المجموعات كاملة وليس فقط ما هو محمل في الشاشة */
   async backup(withPhotos, prog) { const out = { app: 'sadaalwatad', v: 1, at: Date.now(), by: ME.id, data: {} }, cols = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov', 'ann', 'subs', 'calls'].concat(withPhotos ? ['photos'] : []);
     for (const c of cols) { prog && prog(c); const s = await FS.collection(c).get(); out.data[c] = s.docs.map(d => Object.assign(d.data(), { id: d.id })); }
     for (const p of ['settings/main', 'meta/counter']) { const d = await FS.doc(p).get(); if (d.exists) out.data[p] = d.data(); }

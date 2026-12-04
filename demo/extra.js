@@ -42,14 +42,40 @@ async function mapView(title, points, opts = {}) {
   let L; try { L = await loadMap(); } catch (x) { m.querySelector('.map-l').textContent = x.message; return; }
   const el = m.querySelector('#mapC'); el.innerHTML = '';
   const map = L.map(el, { zoomControl: true, attributionControl: true }); tiles(L).addTo(map);
-  const o = DB.settings.office, all = [];
+  const o = DB.settings.office, all = []; drawZone(L, map);
   if (opts.office !== false && o && o.set) { L.circle([o.lat, o.lng], { radius: o.radius, color: '#0253AC', weight: 1.5, fillOpacity: .08 }).addTo(map); L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(map).bindPopup('<b>المكتب</b>'); if (!points.length) all.push([o.lat, o.lng]); }
   points.forEach(p => { L.marker([p.lat, p.lng], { icon: pinIcon(L, p.kind || 'tech', p.n || '') }).addTo(map).bindPopup(`<div class="mpop">${p.label || ''}<small>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${p.acc ? ' · ±' + Math.round(p.acc) + 'م' : ''}</small></div>`); all.push([p.lat, p.lng]); });
   if (all.length > 1) map.fitBounds(all, { padding: [40, 40], maxZoom: 17 }); else if (all.length) map.setView(all[0], 17); else map.setView([31.31, 45.28], 13);
   if (points.length === 1) setTimeout(() => map.eachLayer(l => l.getPopup && l.getPopup() && l.options.icon && l.options.icon.options.html.includes(points[0].kind || 'tech') && l.openPopup()), 300);
   setTimeout(() => map.invalidateSize(), 250);
   m.querySelector('[data-me]').onclick = async () => { try { const p = await getLoc(); L.marker([p.lat, p.lng], { icon: pinIcon(L, 'me', '') }).addTo(map).bindPopup('موقعي الحالي').openPopup(); map.setView([p.lat, p.lng], 17); } catch (x) { toast(x.message, 'bad'); } };
+  if (opts.target && ME && ME.role === 'tech') navLive(L, map, m, opts.target);
   return map;
+}
+
+/* منطقة العمل: مضلع يرسمه المدير، والفني اللي يطلع منه ينبه المكتب */
+/* النقاط تنحفظ كـ {lat,lng} لأن Firestore ما يقبل مصفوفة داخل مصفوفة */
+const zPts = () => ((DB.settings.zone || {}).pts || []).map(p => [p.lat, p.lng]);
+const zoneOn = () => { const z = DB.settings.zone; return !!(z && z.on !== false && z.pts && z.pts.length >= 3); };
+function inZone(lat, lng) { const P = zPts(); let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [yi, xi] = P[i], [yj, xj] = P[j]; if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c; } return c; }
+function drawZone(L, map) { if (!zoneOn()) return null; return L.polygon(zPts(), { color: '#E0782B', weight: 2, dashArray: '8 6', fillOpacity: .05, interactive: false }).addTo(map); }
+async function zonePicker(cb) {
+  const z = DB.settings.zone || {}, m = document.createElement('div'); m.className = 'mdl mapm';
+  m.innerHTML = `<div class="mbox wide"><div class="mh"><h3>منطقة العمل</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div><div class="mapw"><div class="map" id="mapC"><div class="map-l">جار تحميل الخريطة…</div></div><div class="map-tip">اضغط على الخريطة حول حدود المنطقة نقطة بعد نقطة، واسحب أي نقطة لتعديلها</div></div>
+    <div class="mf"><button class="btn grad" data-ok>${ic('ck')}اعتماد المنطقة</button><button class="btn sec" data-undo>${ic('back')}حذف آخر نقطة</button><button class="btn sec" data-clr>مسح الكل</button><span class="sp" style="flex:1"></span><label class="hint" style="display:flex;align-items:center;gap:8px">الاسم <input class="inp" id="zN" value="${esc(z.name || '')}" placeholder="مثلا قضاء الخضر" style="width:170px;height:38px"></label><span class="hint num" id="zC"></span></div></div>`;
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
+  document.body.appendChild(m);
+  let L; try { L = await loadMap(); } catch (x) { m.querySelector('.map-l').textContent = x.message; return; }
+  const el = m.querySelector('#mapC'); el.innerHTML = ''; const map = L.map(el); tiles(L).addTo(map); const o = DB.settings.office;
+  let pts = zPts(), mks = []; const poly = L.polygon(pts, { color: '#E0782B', weight: 2, fillOpacity: .12 }).addTo(map);
+  if (o && o.set) L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(map);
+  const dot = L.divIcon({ className: '', html: '<span class="zdot"></span>', iconSize: [16, 16], iconAnchor: [8, 8] });
+  const draw = () => { mks.forEach(k => k.remove()); mks = pts.map((p, i) => L.marker(p, { draggable: true, icon: dot }).addTo(map).on('drag', e => { const q = e.target.getLatLng(); pts[i] = [+q.lat.toFixed(6), +q.lng.toFixed(6)]; poly.setLatLngs(pts); })); poly.setLatLngs(pts); m.querySelector('#zC').textContent = pts.length + ' نقطة'; };
+  map.on('click', e => { pts.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); draw(); });
+  m.querySelector('[data-undo]').onclick = () => { pts.pop(); draw(); }; m.querySelector('[data-clr]').onclick = () => { pts = []; draw(); };
+  m.querySelector('[data-ok]').onclick = () => { if (pts.length < 3) return toast('حدد 3 نقاط على الأقل', 'bad'); cb({ pts: pts.map(([lat, lng]) => ({ lat, lng })), name: m.querySelector('#zN').value.trim(), on: true }); m.remove(); };
+  draw(); if (pts.length >= 3) map.fitBounds(pts, { padding: [30, 30] }); else if (o && o.set) map.setView([o.lat, o.lng], 12); else map.setView([31.31, 45.28], 11);
+  setTimeout(() => map.invalidateSize(), 250);
 }
 
 /* اختيار موقع المكتب على الخريطة */
@@ -71,14 +97,50 @@ async function officePicker(cb) {
   setTimeout(() => map.invalidateSize(), 250);
 }
 
+/* الفني يشوف موقعه الحي بالنسبة للمشترك: المسافة، الطريق، وإذا هو على المسار أو وصل */
+const distTxt = d => d < 1000 ? Math.round(d / 10) * 10 + ' متر' : (d / 1000).toFixed(1) + ' كم';
+function offRoute(p, R) { if (!R || R.length < 2) return 0; const k = Math.cos(p.lat * Math.PI / 180) * 111320, X = q => [(q[1] - p.lng) * k, (q[0] - p.lat) * 110540]; let best = Infinity;
+  for (let i = 1; i < R.length; i++) { const [ax, ay] = X(R[i - 1]), [bx, by] = X(R[i]), dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l)) : 0; best = Math.min(best, Math.hypot(ax + t * dx, ay + t * dy)); } return best; }
+function navLive(L, map, m, tg) { if (!navigator.geolocation) return; const T = { lat: tg.lat, lng: tg.lng }, ARR = 60, OFF = 90;
+  const bar = document.createElement('div'); bar.className = 'nav-b'; bar.innerHTML = '<span class="nav-s">جار تحديد موقعك…</span>'; m.querySelector('.mapw').appendChild(bar);
+  let me = null, acc = null, line = null, route = null, R = null, rAt = 0, rFrom = null, prev = null, fit = false, wid = null;
+  const getRoute = async p => { rAt = Date.now(); rFrom = p; try { const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lng},${p.lat};${T.lng},${T.lat}?overview=full&geometries=geojson`), j = await r.json();
+      if (!j.routes || !j.routes[0]) return; R = j.routes[0].geometry.coordinates.map(([x, y]) => [y, x]); if (route) route.remove(); route = L.polyline(R, { color: '#018DE5', weight: 5, opacity: .75 }).addTo(map); if (line) line.setStyle({ opacity: 0 }); } catch (e) { R = null; } };
+  const upd = pos => { if (!document.body.contains(m)) { navigator.geolocation.clearWatch(wid); return; } const p = { lat: pos.coords.latitude, lng: pos.coords.longitude }, a = pos.coords.accuracy || 0, d = distM(p, T);
+    if (!me) { me = L.circleMarker([p.lat, p.lng], { radius: 8, color: '#fff', weight: 3, fillColor: '#018DE5', fillOpacity: 1 }).addTo(map); acc = L.circle([p.lat, p.lng], { radius: a, color: '#018DE5', weight: 0, fillOpacity: .12, interactive: false }).addTo(map); line = L.polyline([[p.lat, p.lng], [T.lat, T.lng]], { color: '#018DE5', weight: 2, dashArray: '6 8', opacity: .8 }).addTo(map); }
+    else { me.setLatLng([p.lat, p.lng]); acc.setLatLng([p.lat, p.lng]).setRadius(a); line.setLatLngs([[p.lat, p.lng], [T.lat, T.lng]]); }
+    if (!fit) { fit = true; map.fitBounds([[p.lat, p.lng], [T.lat, T.lng]], { padding: [50, 50], maxZoom: 17 }); }
+    if (d > ARR && (!rFrom || (Date.now() - rAt > 6e4 && distM(rFrom, p) > 150) || (R && offRoute(p, R) > OFF * 2 && Date.now() - rAt > 15e3))) getRoute(p);
+    const off = R ? offRoute(p, R) : 0, trend = prev == null ? '' : d < prev - 15 ? 'تقترب' : d > prev + 15 ? 'تبتعد' : ''; if (prev == null || Math.abs(d - prev) > 15) prev = d;
+    bar.className = 'nav-b ' + (d <= ARR ? 'ok' : off > OFF ? 'bad' : trend === 'تبتعد' ? 'warn' : '');
+    bar.innerHTML = d <= ARR ? `<span class="nav-s">${ic('ck')}وصلت إلى موقع المشترك</span><small>على بعد ${distTxt(d)}</small>`
+      : `<span class="nav-d num">${distTxt(d)}</span><span class="nav-s">${off > OFF ? 'خارج المسار، ارجع للطريق الأزرق' : R ? 'على المسار الصحيح' : 'المسافة المباشرة إلى المشترك'}${trend ? ' · ' + trend : ''}</span>${a > 60 ? `<small>دقة الموقع ±${Math.round(a)} م</small>` : ''}`; };
+  wid = navigator.geolocation.watchPosition(upd, e => { bar.innerHTML = `<span class="nav-s">${e.code === 1 ? 'اسمح للتطبيق بالوصول إلى الموقع' : 'تعذر تحديد موقعك'}</span>`; }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  new MutationObserver((_, o) => { if (!document.body.contains(m)) { navigator.geolocation.clearWatch(wid); o.disconnect(); } }).observe(document.body, { childList: true }); }
+
 /* كل روابط «موقع» المسجلة تفتح الخريطة داخل التطبيق */
 document.addEventListener('click', e => { const a = e.target.closest('a[href*="maps.google.com/?q="]'); if (!a || !ME) return;
   const mm = a.href.match(/q=(-?[\d.]+),(-?[\d.]+)/); if (!mm) return; e.preventDefault(); e.stopPropagation();
-  mapView(a.dataset.title || 'الموقع على الخريطة', [{ lat: +mm[1], lng: +mm[2], label: a.dataset.label || a.textContent.trim(), kind: a.dataset.kind || 'tech' }]); }, true);
+  const pt = { lat: +mm[1], lng: +mm[2], label: a.dataset.label || a.textContent.trim(), kind: a.dataset.kind || 'tech' }; mapView(a.dataset.title || 'الموقع على الخريطة', [pt], { target: pt }); }, true);
 
 /* خريطة التذكرة: كل المواقع التي أرسلها الفني */
 function ticketMap(t) { const pts = (t.sub && t.sub.loc ? [{ lat: t.sub.loc.lat, lng: t.sub.loc.lng, acc: t.sub.loc.acc, n: '', kind: 'office', label: `<b>موقع المشترك المحفوظ</b>${esc(t.sub.name)}` }] : []).concat(t.updates.filter(u => u.loc).map((u, i) => ({ lat: u.loc.lat, lng: u.loc.lng, acc: u.loc.acc, n: i + 1, kind: u.kind === 'arr' ? 'sub' : 'tech', label: `<b>${esc(u.text)}</b>${esc(U(u.by).name)} · ${dfmt(u.at)}` })));
-  if (!pts.length) return toast('لا توجد مواقع مسجلة لهذه التذكرة بعد'); mapView(`مواقع التذكرة #${t.no}`, pts, { office: false }); }
+  if (!pts.length) return toast('لا توجد مواقع مسجلة لهذه التذكرة بعد'); mapView(`مواقع التذكرة #${t.no}`, pts, { office: false, target: t.sub && t.sub.loc ? t.sub.loc : null }); }
+
+/* ===== التعليقات داخل التذكرة: محادثة بين الفني والمكتب مع إشعار للطرف الثاني ===== */
+const CMTD = {};
+const cmtsOf = id => DB.cmts.filter(c => c.tk === id).sort((a, b) => a.at - b.at);
+function cmtList(t) { const L = cmtsOf(t.id); return L.length ? L.map(c => { const mine = c.by === ME.id, u = U(c.by); return `<div class="cm ${mine ? 'me' : ''} ${u.role === 'tech' ? 'tc' : 'of'}"><div class="cm-h"><b>${esc(u.name || '')}</b><small>${u.role === 'tech' ? 'الفني' : 'المكتب'} · ${dfmt(c.at)}</small></div><p>${esc(c.text).replace(/\n/g, '<br>')}</p></div>`; }).join('') : '<p class="hint cm-e">لا توجد تعليقات بعد.</p>'; }
+function cmtBox(t) { const can = ME.role !== 'tech' || t.techId === ME.id;
+  return `<div class="cmt"><div class="sect"><span>التعليقات</span></div><div class="cmt-l" data-cmtk="${t.id}" data-n="${cmtsOf(t.id).length}">${cmtList(t)}</div>
+    ${can ? `<div class="cmt-f"><textarea class="inp" id="cmT" rows="1" placeholder="${ME.role === 'tech' ? 'اكتب تعليقا للمكتب…' : 'اكتب تعليقا للفني…'}" data-cmtd="${t.id}">${esc(CMTD[t.id] || '')}</textarea><button class="btn grad" data-cmt="${t.id}">إرسال</button></div>` : ''}</div>`; }
+function cmtSend(id) { const t = DB.tickets.find(x => x.id === id), el = $('#cmT'); if (!t || !el) return; const v = el.value.trim(); if (!v) return; if (v.length > 1000) return toast('التعليق طويل', 'bad');
+  DB.cmts.push({ id: uid() + uid(), tk: t.id, tno: t.no, techId: t.techId || '', by: ME.id, at: Date.now(), text: v }); CMTD[id] = ''; el.value = ''; save(); cmtRefresh(true); }
+function cmtRefresh(force) { document.querySelectorAll('.cmt-l[data-cmtk]').forEach(l => { const t = DB.tickets.find(x => x.id === l.dataset.cmtk); if (!t) return; const n = cmtsOf(t.id).length; if (!force && +l.dataset.n === n) return; l.dataset.n = n; l.innerHTML = cmtList(t); l.scrollTop = l.scrollHeight; }); }
+setInterval(() => cmtRefresh(false), 2000);
+document.addEventListener('click', e => { const b = e.target.closest('[data-cmt]'); if (b) cmtSend(b.dataset.cmt); });
+document.addEventListener('input', e => { if (e.target.matches('[data-cmtd]')) { CMTD[e.target.dataset.cmtd] = e.target.value; e.target.style.height = 'auto'; e.target.style.height = Math.min(140, e.target.scrollHeight) + 'px'; } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && e.target.matches('[data-cmtd]') && matchMedia('(pointer:fine)').matches) { e.preventDefault(); cmtSend(e.target.dataset.cmtd); } });
 
 /* ===== صورة موثقة: الختم بالموقع والوقت على الصورة نفسها ===== */
 const LOGO_W = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = 'mark-d.png'; });
@@ -129,3 +191,33 @@ function openCam(info) {
     });
   });
 }
+
+/* ===== تنقلات الفني خلال يوم: نقاط التتبع + مواقع الحضور والتذاكر، مع الفترات اللي ما وصل بيها موقع ===== */
+const TRK_SRC = { auto: 'موقع تلقائي', open: 'فتح التطبيق', req: 'رد على طلب الموقع' };
+async function trailView(tid, day) { const u = U(tid), m = document.createElement('div'); m.className = 'mdl mapm';
+  m.innerHTML = `<div class="mbox wide trl"><div class="mh"><h3>تنقلات ${esc(u.name)}</h3><span class="sp" style="flex:1"></span><input class="inp num" type="date" id="trD" value="${day}" max="${dayKey(Date.now())}" style="width:auto;height:36px"><button class="ib" data-close>${ic('x')}</button></div>
+    <div class="trl-b"><div class="mapw"><div class="map" id="mapC"><div class="map-l">جار تحميل الخريطة…</div></div></div><div class="trl-l" id="trL"><div class="empty">جار التحميل…</div></div></div></div>`;
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); }); document.body.appendChild(m);
+  m.querySelector('#trD').onchange = e => { m.remove(); trailView(tid, e.target.value || day); };
+  let pts = []; try { const s = await FS.collection('trk').where('tid', '==', tid).where('day', '==', day).get(); s.docs.forEach(d => { const x = d.data(); pts.push({ at: x.at, lat: x.lat, lng: x.lng, acc: x.acc, t: (TRK_SRC[x.src] || 'موقع') + (x.out ? ' · خارج المنطقة' : ''), k: x.out ? 'out' : 'trk' }); }); }
+  catch (x) { console.warn(x); m.querySelector('#trL').innerHTML = `<div class="empty">${x.code === 'permission-denied' ? 'قواعد Firebase غير محدثة' : 'تعذر تحميل التنقلات'}</div>`; }
+  const a = DB.att.find(x => x.tid === tid && x.day === day);
+  if (a && a.in && a.in.loc) pts.push({ at: a.in.at, ...a.in.loc, t: 'تسجيل حضور', k: 'att' }); if (a && a.out && a.out.loc) pts.push({ at: a.out.at, ...a.out.loc, t: 'تسجيل انصراف', k: 'att' });
+  (a && a.gaps || []).forEach(g => { if (g.out && g.out.loc) pts.push({ at: g.out.at, ...g.out.loc, t: 'تسجيل انصراف', k: 'att' }); if (g.in && g.in.loc) pts.push({ at: g.in.at, ...g.in.loc, t: 'تسجيل حضور', k: 'att' }); });
+  DB.tickets.forEach(t => t.updates.forEach(x => { if (x.by === tid && x.loc && dayKey(x.at) === day) pts.push({ at: x.at, lat: x.loc.lat, lng: x.loc.lng, acc: x.loc.acc, t: `${x.kind === 'arr' ? 'وصل إلى المشترك' : x.kind === 'res' ? 'حل التذكرة' : 'تحديث'} #${t.no}`, k: 'tk', sub: t.sub.name }); }));
+  pts = pts.filter(p => isFinite(p.lat) && isFinite(p.lng)).sort((x, y) => x.at - y.at);
+  const end = a && a.in ? (a.out ? a.out.at : day === dayKey(Date.now()) ? Date.now() : null) : null, GAP = 40 * 6e4, rows = [];
+  pts.forEach((p, i) => { if (i && p.at - pts[i - 1].at > GAP) rows.push({ gap: [pts[i - 1].at, p.at] }); rows.push(p); });
+  if (pts.length && end && end - pts[pts.length - 1].at > GAP) rows.push({ gap: [pts[pts.length - 1].at, end], open: !a.out });
+  const gaps = rows.filter(r => r.gap).length; let n = 0;
+  m.querySelector('#trL').innerHTML = `<div class="trl-s"><span><b class="num">${pts.length}</b> موقع</span><span><b class="num" style="color:${gaps ? 'var(--bad)' : 'var(--ok)'}">${gaps}</b> فترة بدون موقع</span>${a && a.in ? `<span>${hm(a.in.at)} ← ${a.out ? hm(a.out.at) : 'الآن'}</span>` : '<span>لم يسجل حضور</span>'}</div>` +
+    (rows.length ? rows.map(r => r.gap ? `<div class="trl-g">${ic('alert')}<span>لا يوجد موقع من <b class="num">${hm(r.gap[0])}</b> إلى <b class="num">${r.open ? 'الآن' : hm(r.gap[1])}</b><small>${durTxt(r.gap[1] - r.gap[0])}</small></span></div>`
+      : `<div class="trl-i k-${r.k}" data-pi="${n}"><span class="trl-n num">${++n}</span><span class="trl-t"><b>${r.t}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><span class="num trl-h">${hm(r.at)}</span></div>`).join('') : '<div class="empty">لا توجد مواقع لهذا اليوم.</div>');
+  let L; try { L = await loadMap(); } catch (x) { m.querySelector('.map-l').textContent = x.message; return; }
+  const el = m.querySelector('#mapC'); el.innerHTML = ''; const map = L.map(el); tiles(L).addTo(map); const o = DB.settings.office, mk = []; drawZone(L, map);
+  if (o && o.set) L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(map).bindPopup('<b>المكتب</b>');
+  if (pts.length > 1) L.polyline(pts.map(p => [p.lat, p.lng]), { color: '#018DE5', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(map);
+  pts.forEach((p, i) => mk.push(L.marker([p.lat, p.lng], { icon: pinIcon(L, p.k === 'tk' ? 'sub' : 'tech', i + 1) }).addTo(map).bindPopup(`<div class="mpop"><b>${p.t}</b>${p.sub ? esc(p.sub) + '<br>' : ''}${hm(p.at)}<small>±${Math.round(p.acc || 0)}م</small></div>`)));
+  if (pts.length > 1) map.fitBounds(pts.map(p => [p.lat, p.lng]), { padding: [40, 40], maxZoom: 16 }); else if (pts.length) map.setView([pts[0].lat, pts[0].lng], 16); else if (o && o.set) map.setView([o.lat, o.lng], 14); else map.setView([31.31, 45.28], 13);
+  setTimeout(() => map.invalidateSize(), 250);
+  m.querySelector('#trL').addEventListener('click', e => { const r = e.target.closest('[data-pi]'); if (!r) return; const i = +r.dataset.pi; map.setView([pts[i].lat, pts[i].lng], 17); mk[i].openPopup(); }); }
