@@ -2,7 +2,7 @@
 let PG = 'dash', TF = { st: 'active', q: '', tech: '', p: '' };
 const isAdmin = () => ME && ME.role === 'admin';
 /* صلاحيات الموظفين: المدير عنده كلشي، والموظف حسب ما يحدده المدير */
-const PERMS = [['techs', 'إدارة الفنيين والخصومات'], ['att', 'قرارات الحضور والغياب'], ['tkdel', 'حذف التذاكر وإعادة فتحها'], ['mats', 'إدارة المواد'], ['price', 'أسعار المواد والأرباح'], ['rep', 'التقارير'], ['work', 'أعمال كل الموظفين'], ['set', 'إعدادات المكتب والقوانين'], ['del', 'حذف المشتركين والتبليغات']];
+const PERMS = [['techs', 'إدارة الفنيين والخصومات'], ['att', 'قرارات الحضور والغياب'], ['tkdel', 'حذف التذاكر وإعادة فتحها'], ['mats', 'إدارة المواد'], ['price', 'الأسعار والحسابات'], ['rep', 'التقارير'], ['work', 'أعمال كل الموظفين'], ['set', 'إعدادات المكتب والقوانين'], ['del', 'حذف المشتركين والتبليغات']];
 const can = k => isAdmin() || !!(ME && ME.role === 'office' && ME.perms && ME.perms[k]);
 /* حالة اتصال الفني: متصل إذا وصلت إشارته خلال آخر 3 دقائق والتطبيق ظاهر عنده */
 /* on: التطبيق مفتوح وإشارته حديثة · bg: خرج الفني إلى الشاشة الرئيسية دون إغلاق · off: انقطعت الإشارة أو سجل خروجه */
@@ -13,8 +13,8 @@ function presTag(id) { const p = presOf(id), a = attToday(id), duty = a && a.in 
   const geo = p.geo === 'off' ? '<span class="pres geo off">الموقع مطفأ</span>' : p.geo === 'on' && p.s !== 'off' ? '<span class="pres geo on">الموقع مفعل</span>' : '';
   return `<small class="presw">${main}${geo}</small>`; }
 setInterval(() => { if (ME && ME.role !== 'tech' && $('#desk')) onData(); }, 60000);
-const NAV = () => [['dash', 'dash', 'لوحة المتابعة'], ['tickets', 'tk', 'التذاكر'], ['subs', 'users', 'المشتركون'], ['work', 'call', 'سجل أعمال الموظفين'], ['techs', 'users', 'الفنيون'], ['att', 'clock', 'الحضور والدوام'], ['mats', 'box', 'المواد والعهدة'], ['ann', 'bell', 'التبليغات'], ...(can('rep') ? [['rep', 'rep', 'التقارير']] : []), ...(isAdmin() || can('set') || can('mats') ? [['set', 'gear', 'الإعدادات']] : [])];
-const TITLES = { dash: 'لوحة المتابعة', tickets: 'التذاكر', techs: 'الفنيون', att: 'الحضور والدوام', rep: 'التقارير', set: 'الإعدادات', mats: 'المواد والعهدة', ann: 'التبليغات', subs: 'المشتركون', work: 'سجل أعمال الموظفين' };
+const NAV = () => [['dash', 'dash', 'لوحة المتابعة'], ['tickets', 'tk', 'التذاكر'], ['subs', 'users', 'المشتركون'], ['work', 'call', 'سجل أعمال الموظفين'], ['techs', 'users', 'الفنيون'], ['att', 'clock', 'الحضور والدوام'], ['mats', 'box', 'المواد والعهدة'], ['ann', 'bell', 'التبليغات'], ...(isAdmin() || can('price') ? [['fin', 'swap', 'الحسابات']] : []), ...(can('rep') ? [['rep', 'rep', 'التقارير']] : []), ...(isAdmin() || can('set') || can('mats') ? [['set', 'gear', 'الإعدادات']] : [])];
+const TITLES = { fin: 'الحسابات', dash: 'لوحة المتابعة', tickets: 'التذاكر', techs: 'الفنيون', att: 'الحضور والدوام', rep: 'التقارير', set: 'الإعدادات', mats: 'المواد والعهدة', ann: 'التبليغات', subs: 'المشتركون', work: 'سجل أعمال الموظفين' };
 function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = DB.alerts.filter(a => a.status === 'pending').length, active = DB.tickets.filter(t => t.status !== 'closed').length;
   $('#root').innerHTML = `<div id="desk" class="${localStorage.getItem('sat_side') === '1' ? 'col' : ''}"><aside class="side"><div class="brand">${logo()}<div class="bt"><b>صدى الوتد</b></div><button class="ib side-t" data-act="side" title="طي القائمة">${ic('side')}</button></div>
    <nav class="nav">${NAV().map(([k, i, n]) => `<button data-pg="${k}" class="${PG === k ? 'on' : ''}" title="${n}">${ic(i)}<span>${n}</span>${k === 'tickets' && active ? `<span class="cnt num" style="background:var(--brand)">${active}</span>` : ''}${k === 'att' && pend ? `<span class="cnt num">${pend}</span>` : ''}${k === 'work' && workBadge() ? `<span class="cnt num" style="background:var(--warn)">${workBadge()}</span>` : ''}</button>`).join('')}</nav>
@@ -26,7 +26,7 @@ function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = D
   $('#gq').onkeydown = e => { if (e.key === 'Enter') { TF.q = e.target.value.trim(); TF.st = 'all'; go('tickets'); } };
   renderPage(); }
 function go(p) { PG = p; $('#desk') && $('#desk').classList.remove('navopen'); $('.scrim') && $('.scrim').remove(); renderDesk(); window.scrollTo(0, 0); }
-function renderPage() { const el = $('#page'); if (!NAV().some(n => n[0] === PG)) PG = 'dash'; ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, mats: pMats, ann: pAnn, subs: pSubs, work: pWork }[PG] || pDash)(el); }
+function renderPage() { const el = $('#page'); if (!NAV().some(n => n[0] === PG)) PG = 'dash'; ({ dash: pDash, tickets: pTickets, techs: pTechs, att: pAtt, rep: pRep, set: pSet, fin: pFin, mats: pMats, ann: pAnn, subs: pSubs, work: pWork }[PG] || pDash)(el); }
 
 /* لوحة المتابعة */
 function pDash(el) { const T = DB.tickets, today = dayKey(Date.now()), open = T.filter(t => t.status === 'open'), prog = T.filter(t => t.status === 'prog'), res = T.filter(t => t.status === 'res');
@@ -284,6 +284,8 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-mvin]'))) return inSheet(b.dataset.mvin);
   if (q('[data-prices]')) return priceSheet();
   if ((b = q('[data-pay]'))) return paySheet(b.dataset.pay);
+  if ((b = q('[data-paydel]'))) { const p = DB.pay.find(x => x.id === b.dataset.paydel); if (!p || !(await ask({ title: 'حذف التسديد', text: `سيرجع مبلغ ${fmtN(p.amt)} د.ع إلى ذمة ${esc(U(p.tid).name)}.`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.pay = DB.pay.filter(x => x !== p); logA(`حذف تسديد ${fmtN(p.amt)} د.ع من ${U(p.tid).name}`); save(); renderDesk(); return; }
+  if (q('[data-finrep]')) return repView('pay');
   if (q('[data-annme]')) return annList();
   if (q('[data-lowset]')) return lowSheet();
   if ((b = q('[data-mvdel]'))) { const v = DB.mov.find(x => x.id === b.dataset.mvdel); if (!v || !(await ask({ title: 'حذف الحركة', text: `${KIND[v.kind][0]} ${MAT(v.mat).name} ${nf(v.qty)} ${MAT(v.mat).unit} · ${esc(U(v.tid).name)}`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.mov = DB.mov.filter(x => x !== v); logA('حذف حركة مواد'); save(); return renderDesk(); }
@@ -519,10 +521,13 @@ function repData(kind, mk) { const period = perName(mk); if (kind === 'mats') re
   return { title: 'ملخص أداء الفنيين', period, sum: [['تذاكر مغلقة', tot.c], ['صافي التذاكر', tot.n], ['ساعات الدوام', hrs(tot.w)], ['ساعات إضافية', hrs(tot.x)], ['نقص الساعات', hrs(tot.sh)]],
     cols: ['المرتبة', 'الفني', 'المستوى', 'التقييم', 'مغلقة', 'خصم', 'الصافي', 'متوسط الإنجاز', 'أيام الحضور', 'تأخير', 'غياب', 'ساعات', 'تعادل أيام', 'إضافي', 'نقص الساعات', 'النقص بالأيام'],
     rows: P.map(r => [r.rank, r.u.name, r.lvl[0], r.score, r.s.closed, r.s.ded, r.s.net, r.avg ? plain(durTxt(r.avg)) : '—', r.s.days, r.s.late, r.s.absent, (r.s.workMin / 60).toFixed(1), dayEq(r.s), (r.s.extraMin / 60).toFixed(1), hrs(r.s.shortMin), shortEq(r.s)]) }; }
-function repPaper(d) { return `<div class="paper" id="paper"><header class="pp-h"><img src="mark.png" alt=""><div><b>صدى الوتد</b></div><span class="sp"></span><div class="pp-t"><h2>${d.title}</h2><small>${d.period}</small></div></header>
-  <div class="pp-s">${d.sum.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
-  <table class="pp-tb"><thead><tr>${d.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${d.rows.length ? d.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${d.cols.length}" class="pp-e">لا توجد بيانات لهذه الفترة</td></tr>`}</tbody></table>
-  <footer class="pp-f"><span>أُنشئ بواسطة ${esc(ME.name)} · ${plain(dfmt(Date.now()))}</span><span>صدى الوتد</span></footer></div>`; }
+/* ورقة التقرير: حجم الخط حسب عدد الأعمدة، الأرقام بالوسط، والنصوص الطويلة تلتف */
+function repPaper(d) { const n = d.cols.length, sz = n <= 6 ? 'z1' : n <= 10 ? 'z2' : 'z3', isN = c => typeof c === 'number' || /^[-+]?[\d,.]+( ?(د\.ع|%|س|يوم))?$/.test(String(c).trim()),
+    long = d.cols.map((_, i) => d.rows.some(r => /\n/.test(String(r[i] ?? '')) || String(r[i] ?? '').length > 26)), short = d.cols.map((_, i) => d.rows.every(r => String(r[i] ?? '').length <= 16)), numC = d.cols.map((_, i) => i > 0 && d.rows.length && d.rows.every(r => isN(r[i]) || ['—', ''].includes(String(r[i] ?? '').trim())));
+  return `<div class="paper ${sz}" id="paper"><header class="pp-h"><img src="mark.png" alt=""><div class="pp-c"><b>صدى الوتد</b><small>تقرير ${plain(dfmt(Date.now()))}</small></div><span class="sp"></span><div class="pp-t"><h2>${d.title}</h2><small>${d.period}</small></div></header>
+  <div class="pp-s" style="grid-template-columns:repeat(${(k => k <= 4 ? k : k <= 6 ? 3 : 4)(d.sum.length)},minmax(0,1fr))">${d.sum.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
+  <table class="pp-tb"><thead><tr>${d.cols.map((c, i) => `<th class="${long[i] ? 'wr' : numC[i] ? 'n' : ''}">${c}</th>`).join('')}</tr></thead><tbody>${d.rows.length ? d.rows.map(r => `<tr>${r.map((c, i) => `<td class="${i === 0 ? 'f ' : ''}${long[i] ? 'wr' : numC[i] || isN(c) ? 'n' : short[i] ? 'nw' : ''}">${esc(c ?? '')}</td>`).join('')}</tr>`).join('') : `<tr><td colspan="${n}" class="pp-e">لا توجد بيانات لهذه الفترة</td></tr>`}</tbody></table>
+  <footer class="pp-f"><span>أنشئ بواسطة ${esc(ME.name)}</span><span>صدى الوتد · نظام الصيانة والدوام</span></footer></div>`; }
 let REPK = 'techs', REPP = '';
 function repView(kind) { REPK = kind || REPK; REPP = REPM; const td = dayKey(Date.now()); const months = []; for (let i = 0; i < 12; i++) { const x = new Date(); x.setDate(1); x.setMonth(x.getMonth() - i); months.push(monthKey(x.getTime())); }
   document.querySelectorAll('.repm').forEach(x => x.remove());
