@@ -875,6 +875,8 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .tmap-c.fs .tmap-w{flex:1;height:auto}
 body.tmfs{overflow:hidden}
 @media(max-width:700px){.tmap-c .card-h .hm{display:none}.tmap-c.fs .card-h{padding-top:calc(12px + var(--sat,0px))}}
+/* خرائط Leaflet داخل الصفحة تبقى تحت النوافذ: طبقاتها (z-index 400+) ما تطلع فوگ المودال */
+.tmap-w,.tmap,.mapw,.map{isolation:isolate}
 #demoBar{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line2);border-radius:12px;padding:6px 6px 6px 12px;font-size:12px;color:var(--mute);box-shadow:var(--sh1)}#demoBar #demoTg{font-weight:700;color:var(--warn);background:none;border:0;padding:4px 8px}#demoBar:not(.open) #demoReset{display:none}#demoBar{padding:4px}#demoBar button{font-size:12px;padding:5px 10px;border-radius:8px;background:var(--card2);border:1px solid var(--line);color:var(--ink)}
 body:has(#tapp) #demoBar{bottom:calc(96px + env(safe-area-inset-bottom))}
 #demoAcc{margin-top:18px;border-top:1px solid var(--line);padding-top:14px;display:flex;flex-direction:column;gap:6px;text-align:right}#demoAcc b{font-size:13.5px}#demoAcc small{font-size:12px;color:var(--mute)}#demoAcc>div{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}#demoAcc button{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--card2);font-size:13px;color:var(--ink)}#demoAcc i{font-style:normal;color:var(--mute);font-size:12px}

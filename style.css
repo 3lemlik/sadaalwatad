@@ -875,3 +875,5 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .tmap-c.fs .tmap-w{flex:1;height:auto}
 body.tmfs{overflow:hidden}
 @media(max-width:700px){.tmap-c .card-h .hm{display:none}.tmap-c.fs .card-h{padding-top:calc(12px + var(--sat,0px))}}
+/* خرائط Leaflet داخل الصفحة تبقى تحت النوافذ: طبقاتها (z-index 400+) ما تطلع فوگ المودال */
+.tmap-w,.tmap,.mapw,.map{isolation:isolate}
