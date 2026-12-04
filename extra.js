@@ -42,7 +42,7 @@ async function mapView(title, points, opts = {}) {
   let L; try { L = await loadMap(); } catch (x) { m.querySelector('.map-l').textContent = x.message; return; }
   const el = m.querySelector('#mapC'); el.innerHTML = '';
   const map = L.map(el, { zoomControl: true, attributionControl: true }); tiles(L).addTo(map);
-  const o = DB.settings.office, all = [];
+  const o = DB.settings.office, all = []; drawZone(L, map);
   if (opts.office !== false && o && o.set) { L.circle([o.lat, o.lng], { radius: o.radius, color: '#0253AC', weight: 1.5, fillOpacity: .08 }).addTo(map); L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(map).bindPopup('<b>المكتب</b>'); if (!points.length) all.push([o.lat, o.lng]); }
   points.forEach(p => { L.marker([p.lat, p.lng], { icon: pinIcon(L, p.kind || 'tech', p.n || '') }).addTo(map).bindPopup(`<div class="mpop">${p.label || ''}<small>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}${p.acc ? ' · ±' + Math.round(p.acc) + 'م' : ''}</small></div>`); all.push([p.lat, p.lng]); });
   if (all.length > 1) map.fitBounds(all, { padding: [40, 40], maxZoom: 17 }); else if (all.length) map.setView(all[0], 17); else map.setView([31.31, 45.28], 13);
@@ -50,6 +50,31 @@ async function mapView(title, points, opts = {}) {
   setTimeout(() => map.invalidateSize(), 250);
   m.querySelector('[data-me]').onclick = async () => { try { const p = await getLoc(); L.marker([p.lat, p.lng], { icon: pinIcon(L, 'me', '') }).addTo(map).bindPopup('موقعي الحالي').openPopup(); map.setView([p.lat, p.lng], 17); } catch (x) { toast(x.message, 'bad'); } };
   return map;
+}
+
+/* منطقة العمل: مضلع يرسمه المدير، والفني اللي يطلع منه ينبه المكتب */
+/* النقاط تنحفظ كـ {lat,lng} لأن Firestore ما يقبل مصفوفة داخل مصفوفة */
+const zPts = () => ((DB.settings.zone || {}).pts || []).map(p => [p.lat, p.lng]);
+const zoneOn = () => { const z = DB.settings.zone; return !!(z && z.on !== false && z.pts && z.pts.length >= 3); };
+function inZone(lat, lng) { const P = zPts(); let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [yi, xi] = P[i], [yj, xj] = P[j]; if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c; } return c; }
+function drawZone(L, map) { if (!zoneOn()) return null; return L.polygon(zPts(), { color: '#E0782B', weight: 2, dashArray: '8 6', fillOpacity: .05, interactive: false }).addTo(map); }
+async function zonePicker(cb) {
+  const z = DB.settings.zone || {}, m = document.createElement('div'); m.className = 'mdl mapm';
+  m.innerHTML = `<div class="mbox wide"><div class="mh"><h3>منطقة العمل</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div><div class="mapw"><div class="map" id="mapC"><div class="map-l">جار تحميل الخريطة…</div></div><div class="map-tip">اضغط على الخريطة حول حدود المنطقة نقطة بعد نقطة، واسحب أي نقطة لتعديلها</div></div>
+    <div class="mf"><button class="btn grad" data-ok>${ic('ck')}اعتماد المنطقة</button><button class="btn sec" data-undo>${ic('back')}حذف آخر نقطة</button><button class="btn sec" data-clr>مسح الكل</button><span class="sp" style="flex:1"></span><label class="hint" style="display:flex;align-items:center;gap:8px">الاسم <input class="inp" id="zN" value="${esc(z.name || '')}" placeholder="مثلا قضاء الخضر" style="width:170px;height:38px"></label><span class="hint num" id="zC"></span></div></div>`;
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); });
+  document.body.appendChild(m);
+  let L; try { L = await loadMap(); } catch (x) { m.querySelector('.map-l').textContent = x.message; return; }
+  const el = m.querySelector('#mapC'); el.innerHTML = ''; const map = L.map(el); tiles(L).addTo(map); const o = DB.settings.office;
+  let pts = zPts(), mks = []; const poly = L.polygon(pts, { color: '#E0782B', weight: 2, fillOpacity: .12 }).addTo(map);
+  if (o && o.set) L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(map);
+  const dot = L.divIcon({ className: '', html: '<span class="zdot"></span>', iconSize: [16, 16], iconAnchor: [8, 8] });
+  const draw = () => { mks.forEach(k => k.remove()); mks = pts.map((p, i) => L.marker(p, { draggable: true, icon: dot }).addTo(map).on('drag', e => { const q = e.target.getLatLng(); pts[i] = [+q.lat.toFixed(6), +q.lng.toFixed(6)]; poly.setLatLngs(pts); })); poly.setLatLngs(pts); m.querySelector('#zC').textContent = pts.length + ' نقطة'; };
+  map.on('click', e => { pts.push([+e.latlng.lat.toFixed(6), +e.latlng.lng.toFixed(6)]); draw(); });
+  m.querySelector('[data-undo]').onclick = () => { pts.pop(); draw(); }; m.querySelector('[data-clr]').onclick = () => { pts = []; draw(); };
+  m.querySelector('[data-ok]').onclick = () => { if (pts.length < 3) return toast('حدد 3 نقاط على الأقل', 'bad'); cb({ pts: pts.map(([lat, lng]) => ({ lat, lng })), name: m.querySelector('#zN').value.trim(), on: true }); m.remove(); };
+  draw(); if (pts.length >= 3) map.fitBounds(pts, { padding: [30, 30] }); else if (o && o.set) map.setView([o.lat, o.lng], 12); else map.setView([31.31, 45.28], 11);
+  setTimeout(() => map.invalidateSize(), 250);
 }
 
 /* اختيار موقع المكتب على الخريطة */
@@ -137,7 +162,7 @@ async function trailView(tid, day) { const u = U(tid), m = document.createElemen
     <div class="trl-b"><div class="mapw"><div class="map" id="mapC"><div class="map-l">جار تحميل الخريطة…</div></div></div><div class="trl-l" id="trL"><div class="empty">جار التحميل…</div></div></div></div>`;
   m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); }); document.body.appendChild(m);
   m.querySelector('#trD').onchange = e => { m.remove(); trailView(tid, e.target.value || day); };
-  let pts = []; try { const s = await FS.collection('trk').where('tid', '==', tid).where('day', '==', day).get(); s.docs.forEach(d => { const x = d.data(); pts.push({ at: x.at, lat: x.lat, lng: x.lng, acc: x.acc, t: TRK_SRC[x.src] || 'موقع', k: 'trk' }); }); }
+  let pts = []; try { const s = await FS.collection('trk').where('tid', '==', tid).where('day', '==', day).get(); s.docs.forEach(d => { const x = d.data(); pts.push({ at: x.at, lat: x.lat, lng: x.lng, acc: x.acc, t: (TRK_SRC[x.src] || 'موقع') + (x.out ? ' · خارج المنطقة' : ''), k: x.out ? 'out' : 'trk' }); }); }
   catch (x) { console.warn(x); m.querySelector('#trL').innerHTML = `<div class="empty">${x.code === 'permission-denied' ? 'قواعد Firebase غير محدثة' : 'تعذر تحميل التنقلات'}</div>`; }
   const a = DB.att.find(x => x.tid === tid && x.day === day);
   if (a && a.in && a.in.loc) pts.push({ at: a.in.at, ...a.in.loc, t: 'تسجيل حضور', k: 'att' }); if (a && a.out && a.out.loc) pts.push({ at: a.out.at, ...a.out.loc, t: 'تسجيل انصراف', k: 'att' });
@@ -152,7 +177,7 @@ async function trailView(tid, day) { const u = U(tid), m = document.createElemen
     (rows.length ? rows.map(r => r.gap ? `<div class="trl-g">${ic('alert')}<span>لا يوجد موقع من <b class="num">${hm(r.gap[0])}</b> إلى <b class="num">${r.open ? 'الآن' : hm(r.gap[1])}</b><small>${durTxt(r.gap[1] - r.gap[0])}</small></span></div>`
       : `<div class="trl-i k-${r.k}" data-pi="${n}"><span class="trl-n num">${++n}</span><span class="trl-t"><b>${r.t}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><span class="num trl-h">${hm(r.at)}</span></div>`).join('') : '<div class="empty">لا توجد مواقع لهذا اليوم.</div>');
   let L; try { L = await loadMap(); } catch (x) { m.querySelector('.map-l').textContent = x.message; return; }
-  const el = m.querySelector('#mapC'); el.innerHTML = ''; const map = L.map(el); tiles(L).addTo(map); const o = DB.settings.office, mk = [];
+  const el = m.querySelector('#mapC'); el.innerHTML = ''; const map = L.map(el); tiles(L).addTo(map); const o = DB.settings.office, mk = []; drawZone(L, map);
   if (o && o.set) L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(map).bindPopup('<b>المكتب</b>');
   if (pts.length > 1) L.polyline(pts.map(p => [p.lat, p.lng]), { color: '#018DE5', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(map);
   pts.forEach((p, i) => mk.push(L.marker([p.lat, p.lng], { icon: pinIcon(L, p.k === 'tk' ? 'sub' : 'tech', i + 1) }).addTo(map).bindPopup(`<div class="mpop"><b>${p.t}</b>${p.sub ? esc(p.sub) + '<br>' : ''}${hm(p.at)}<small>±${Math.round(p.acc || 0)}م</small></div>`)));

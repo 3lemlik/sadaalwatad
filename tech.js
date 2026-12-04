@@ -48,8 +48,13 @@ const onDuty = () => { const a = ME && DB.att.find(x => x.tid === ME.id && x.day
 async function trkTick(src) { if (!ME || ME.role !== 'tech' || document.hidden || !onDuty()) return; const k = 'trk_' + ME.id, last = +(localStorage.getItem(k) || 0), gap = Date.now() - last;
   if (src !== 'req' && gap < (src === 'open' ? TRK_OPEN : TRK_EVERY)) return; localStorage.setItem(k, Date.now());
   try { const p = LASTPOS && Date.now() - LASTPOS.at < 9e4 ? LASTPOS : await getLoc(); const at = Date.now(), id = ME.id + '_' + at;
-    await FS.doc('trk/' + id).set({ tid: ME.id, at, day: dayKey(at), lat: p.lat, lng: p.lng, acc: Math.round(p.acc || 0), src: src || 'auto' }); }
+    const out = zoneOn() && !inZone(p.lat, p.lng);
+    await FS.doc('trk/' + id).set({ tid: ME.id, at, day: dayKey(at), lat: p.lat, lng: p.lng, acc: Math.round(p.acc || 0), src: src || 'auto', ...(out ? { out: true } : {}) });
+    FS.doc('presence/' + ME.id).set({ loc: { lat: p.lat, lng: p.lng, at, out } }, { merge: true }).catch(() => { }); zoneAlert(out, at); }
   catch (e) { localStorage.setItem(k, last); console.warn('trk', e); return false; } return true; }
+/* خروج الفني من منطقة العمل: إشعار واحد للمكتب عند الخروج */
+function zoneAlert(out, at) { const k = 'zout_' + ME.id, was = localStorage.getItem(k) === dayKey(at); if (out && !was) { localStorage.setItem(k, dayKey(at)); const z = DB.settings.zone; DB.log.unshift({ id: uid() + uid(), at, by: ME.id, text: `خرج من ${z.name || 'منطقة العمل'}` }); save();
+    if (typeof notify === 'function') notify(['@staff'], 'فني خارج منطقة العمل', `${ME.name} خرج من ${z.name || 'منطقة العمل'} الساعة ${hm(at)}`, './', 'zone'); } else if (!out && was) localStorage.removeItem(k); }
 /* طلب الموقع من المكتب: يسجل موقعه تلقائيا إذا التطبيق مفتوح، وإذا مسدود يسجله أول ما يفتحه */
 let LRBUSY = false;
 const lrPending = () => ME ? DB.locreq.filter(r => (r.techs || []).includes(ME.id) && !(r.resp || {})[ME.id] && Date.now() - r.at < 3 * 36e5) : [];

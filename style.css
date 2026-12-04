@@ -805,3 +805,7 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .push-c{display:flex;align-items:center;gap:10px;padding:12px 14px;margin-bottom:14px;font-size:13.5px;border-color:color-mix(in srgb,var(--brand) 30%,transparent)}.push-c>.ic{width:18px;height:18px;color:var(--brand);flex:none}.push-c span{flex:1}
 .wk-tabs{display:flex;gap:4px;padding:10px 14px 0;border-bottom:1px solid var(--line)}.wk-tabs button{padding:10px 14px;font-size:14px;font-weight:600;color:var(--mute);border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;align-items:center;gap:6px}.wk-tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}.wk-tabs b{font-size:12px;color:var(--warn)}
 @media(max-width:600px){.wk-tabs{overflow-x:auto}.wk-tabs button{white-space:nowrap;padding:10px}}
+.zdot{display:block;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #E0782B;box-shadow:0 1px 4px rgba(0,0,0,.3)}
+.zn-c{border-color:rgba(224,120,43,.45)}.zn-c .card-h h3{color:#c2601a}
+.zn-t{margin:0;color:var(--dim);font-size:13.5px;line-height:1.8}
+.trl-i.k-out .trl-n{background:var(--bad);color:#fff}
