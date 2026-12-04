@@ -79,6 +79,15 @@ service cloud.firestore {
       allow create: if tech() && request.resource.data.tid == request.auth.uid;
       allow delete: if admin();
     }
+    match /prices/sale {
+      allow read: if active();
+      allow write: if can('price');
+    }
+    match /pay/{id} {
+      allow read: if staff() || (tech() && own(resource.data));
+      allow create: if staff() && request.resource.data.by == request.auth.uid;
+      allow delete: if admin();
+    }
     match /prices/{d} {
       allow read, write: if can('price');
     }

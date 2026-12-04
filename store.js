@@ -2,8 +2,8 @@
    البيانات تبقى بنفس شكل DB في الذاكرة، والحفظ يرسل فقط ما تغير. */
 const DOMAIN = 'sadaalwatad.app';
 const emailOf = u => String(u).trim().toLowerCase() + '@' + DOMAIN;
-const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov', 'ann', 'subs', 'calls', 'locreq'];
-const DELETABLE = ['tickets', 'ded', 'mov', 'ann', 'subs', 'calls'];
+const COLS = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov', 'ann', 'subs', 'calls', 'locreq', 'pay'];
+const DELETABLE = ['tickets', 'ded', 'mov', 'ann', 'subs', 'calls', 'pay'];
 const PHC = {};
 let FBA = null, AUTH = null, FS = null;
 
@@ -38,6 +38,7 @@ const STORE = {
     this.reset(); const now = Date.now(), D = 864e5, staff = me.role !== 'tech', c = n => FS.collection(n);
     this.listen('users', c('users'));
     this.unsubs.push(FS.doc('settings/main').onSnapshot(s => { if (s.exists) { DB.settings = Object.assign(DB.settings, s.data()); this.knownSet = stable(DB.settings); } this.changed(); }, e => this.err(e)));
+    this.unsubs.push(FS.doc('prices/sale').onSnapshot(s => { DB.sale = s.exists ? Object.assign({ items: {} }, s.data()) : { items: {} }; this.changed(); }, e => this.err(e, 'sale')));
     DB.prices = { items: {} }; if (me.role === 'admin' || (me.role === 'office' && me.perms && me.perms.price)) this.unsubs.push(FS.doc('prices/main').onSnapshot(s => { DB.prices = s.exists ? Object.assign({ items: {} }, s.data()) : { items: {} }; this.changed(); }, e => this.err(e, 'prices')));
     if (staff) {
       this.listen('tickets', c('tickets').where('at', '>=', now - 400 * D));
@@ -46,13 +47,14 @@ const STORE = {
       this.listen('ded', c('ded').where('at', '>=', now - 400 * D));
       this.listen('log', c('log').orderBy('at', 'desc').limit(3000));
       this.listen('mov', c('mov'));
+      this.listen('pay', c('pay').where('at', '>=', now - 400 * D));
       this.listen('subs', c('subs'));
       this.listen('calls', c('calls').where('at', '>=', now - 400 * D));
       this.listen('ann', c('ann').orderBy('at', 'desc').limit(200));
       this.listen('locreq', c('locreq').where('at', '>=', now - 3 * D));
       this.unsubs.push(c('presence').onSnapshot(s => { s.docChanges().forEach(ch => { if (ch.type === 'removed') delete DB.presence[ch.doc.id]; else DB.presence[ch.doc.id] = ch.doc.data(); }); this.changed(); }, e => this.err(e)));
     } else {
-      ['tickets', 'att', 'alerts', 'ded', 'mov'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
+      ['tickets', 'att', 'alerts', 'ded', 'mov', 'pay'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
       this.listen('tickets', c('tickets').where('techId', '==', null), 'pool');
       this.listen('ann', c('ann').where('aud', 'array-contains', 'all'), 'ann-all');
       this.listen('ann', c('ann').where('aud', 'array-contains', me.id), 'ann-me');

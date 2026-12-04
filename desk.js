@@ -283,6 +283,7 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-cart]'))) return cartSheet(b.dataset.cart, b.dataset.mt || '');
   if ((b = q('[data-mvin]'))) return inSheet(b.dataset.mvin);
   if (q('[data-prices]')) return priceSheet();
+  if ((b = q('[data-pay]'))) return paySheet(b.dataset.pay);
   if (q('[data-annme]')) return annList();
   if (q('[data-lowset]')) return lowSheet();
   if ((b = q('[data-mvdel]'))) { const v = DB.mov.find(x => x.id === b.dataset.mvdel); if (!v || !(await ask({ title: 'حذف الحركة', text: `${KIND[v.kind][0]} ${MAT(v.mat).name} ${nf(v.qty)} ${MAT(v.mat).unit} · ${esc(U(v.tid).name)}`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.mov = DB.mov.filter(x => x !== v); logA('حذف حركة مواد'); save(); return renderDesk(); }
@@ -506,7 +507,7 @@ function attRows(mk, tid) { const today = dayKey(Date.now()), [s0, e0] = perRang
       L.push({ day, u, a, ab, st: ab ? 'غياب' : !a ? 'لم يسجل حضورا' : late ? 'حاضر متأخر' : 'حاضر' }); } });
   return L.sort((x, y) => y.day.localeCompare(x.day) || x.u.name.localeCompare(y.u.name, 'ar')); }
 const plain = s => noH(String(s ?? '')).replace(/[\u2066-\u2069]/g, '');
-function repData(kind, mk) { const period = perName(mk); if (kind === 'mats') return matsRep(mk); if (kind === 'cust') return custRep(); if (kind === 'work') return workRep(mk);
+function repData(kind, mk) { const period = perName(mk); if (kind === 'mats') return matsRep(mk); if (kind === 'cust') return custRep(); if (kind === 'pay') return payRep(mk); if (kind === 'work') return workRep(mk);
   if (kind === 'tickets') { const T = DB.tickets.filter(t => inPer(t.at, mk)).sort((a, b) => a.no - b.no);
     return { title: 'سجل التذاكر', period, sum: [['عدد التذاكر', T.length], ['مغلقة', T.filter(t => t.status === 'closed').length], ['نشطة', T.filter(t => t.status !== 'closed').length], ['مكررة', T.filter(t => repeats(t.sub, t.id).length).length], ['متوسط مدة العمل', (C => C.length ? plain(durTxt(C.reduce((a, t) => a + tDur(t), 0) / C.length)) : '—')(T.filter(t => t.status === 'closed'))], ['أعيد فتحها', T.filter(t => tHist(t).reop).length]],
       cols: ['الرقم', 'التاريخ', 'المشترك', 'الهاتف', 'المنطقة', 'العطل', 'الفني', 'الحالة', 'مدة الفني', 'مدة العمل', 'مرات الفتح', 'المواد'],
@@ -528,7 +529,7 @@ function repView(kind) { REPK = kind || REPK; REPP = REPM; const td = dayKey(Dat
   const m = document.createElement('div'); m.className = 'mdl repm';
   const draw = () => { const d = repData(REPK, REPP); m.querySelector('.rp-body').innerHTML = repPaper(d); m._d = d; };
   m.innerHTML = `<div class="mbox wide rp-box"><div class="mh"><h3>معاينة التقرير</h3><span style="flex:1"></span><button class="ib" data-close>${ic('x')}</button></div>
-    <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب'], ['mats', 'صرف المواد'], ['cust', 'العهدة'], ['work', 'أعمال الموظفين']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><span class="rp-per">${perPick('rpVP', REPP)}</span></div>
+    <div class="rp-bar"><div class="seg sm">${[['techs', 'أداء الفنيين'], ['tickets', 'سجل التذاكر'], ['att', 'الحضور والغياب'], ['mats', 'صرف المواد'], ['cust', 'العهدة'], ['pay', 'المبالغ المستلمة'], ['work', 'أعمال الموظفين']].map(([k, n]) => `<button data-rk="${k}" class="${REPK === k ? 'on' : ''}">${n}</button>`).join('')}</div><span class="rp-per">${perPick('rpVP', REPP)}</span></div>
     <div class="rp-body mb"></div>
     <div class="mf"><button class="btn grad" data-pdf>${ic('dl')}تنزيل PDF</button><button class="btn okb" data-xls>${ic('dl')}تنزيل Excel</button><button class="btn sec" data-prt>طباعة</button></div></div>`;
   document.body.appendChild(m); draw();
