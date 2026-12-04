@@ -23,7 +23,7 @@ function pushEvents(ev) { if (!ev.length || !pushCfg().worker) return; const tkb
     if (e.k === 'assign') notify([t.techId], `تذكرة جديدة #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'back') notify([t.techId], `أعيدت إليك التذكرة #${t.no}`, e.txt || tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'pool') notify(e.techs, `تذكرة بانتظار فني #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
-    else if (e.k === 'reply') { const res = e.u.kind === 'res', by = U(t.by); notify(res || !by || by.role === 'tech' ? ['@staff'] : [t.by, ...(isPost(t) ? ['@staff'] : [])], res ? `حلت التذكرة #${t.no} وتنتظر التأكيد` : `رد الفني على التذكرة #${t.no}`, `${ME.name}: ${noH(e.u.text || '')}`.slice(0, 200), './?tk=' + t.id, 'tk' + t.id); }
+    else if (e.k === 'reply') { const res = e.u.kind === 'res', by = U(t.by); notify(['@staff'], res ? `حلت التذكرة #${t.no} وتنتظر التأكيد` : `رد الفني على التذكرة #${t.no}`, `${ME.name}: ${noH(e.u.text || '')}`.slice(0, 200), './?tk=' + t.id, 'tk' + t.id); }
     else if (e.k === 'lr') notify(e.r.techs, 'طلب تسجيل الموقع', 'المكتب يطلب تسجيل موقعك الآن، افتح التطبيق', './?lr=1', 'lr'); }); }
 /* تحليل التغييرات قبل الحفظ */
 function pushDiff(col, oldS, o) { if (col === 'locreq') return !oldS && ME.role !== 'tech' ? [{ k: 'lr', r: o }] : [];
