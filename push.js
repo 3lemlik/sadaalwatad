@@ -25,7 +25,8 @@ function pushEvents(ev) { if (!ev.length || !pushCfg().worker) return; const tkb
     else if (e.k === 'pool') notify(e.techs, `تذكرة بانتظار فني #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'reply') { const res = e.u.kind === 'res', by = U(t.by); notify(['@staff'], res ? `حلت التذكرة #${t.no} وتنتظر التأكيد` : `رد الفني على التذكرة #${t.no}`, `${ME.name}: ${noH(e.u.text || '')}`.slice(0, 200), './?tk=' + t.id, 'tk' + t.id); }
     else if (e.k === 'claim') notify(['@staff'], `استلم ${ME.name} التذكرة #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
-    else if (e.k === 'unpost') notify([t.techId], `رجعت إليك التذكرة #${t.no}`, e.auto ? `انتهت مدة التأجيل وأعيد فتحها · ${tkb(t)}` : `استأنفها ${ME.name} · ${tkb(t)}`, './?tk=' + t.id, 'tk' + t.id);
+    else if (e.k === 'unpost') { const why = e.auto ? 'انتهت مدة التأجيل' : `استأنفها ${ME.name}`; notify([t.techId], `رجعت إليك التذكرة #${t.no}`, `${why} · ${tkb(t)}`, './?tk=' + t.id, 'tk' + t.id);
+      notify(['@staff'], `أعيد فتح التذكرة المؤجلة #${t.no}`, `${why} · الفني ${U(t.techId).name || ''} · ${tkb(t)}`, './?tk=' + t.id, 'tk' + t.id); }
     else if (e.k === 'cmt') { const c = e.c; if (ME.role === 'tech') notify(['@staff'], `تعليق من ${ME.name} على التذكرة #${c.tno}`, c.text.slice(0, 200), './?tk=' + c.tk, 'cm' + c.tk); else if (c.techId) notify([c.techId], `رد المكتب على التذكرة #${c.tno}`, `${ME.name}: ${c.text}`.slice(0, 200), './?tk=' + c.tk, 'cm' + c.tk); }
     else if (e.k === 'ann') notify(annTargets(e.a).map(u => u.id), e.a.prio === 'imp' ? 'تبليغ مهم' : 'تبليغ جديد', e.a.title, './?ann=1', 'ann');
     else if (e.k === 'low') notify(['@staff'], 'مادة قاربت تنفد', `${MAT(e.mat).name}: بقي ${nf(e.q)} بالمخزن`, './', 'low' + e.mat);
