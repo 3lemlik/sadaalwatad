@@ -54,7 +54,7 @@ async function trkTick(src) { if (!ME || ME.role !== 'tech' || document.hidden |
 let LRBUSY = false;
 const lrPending = () => ME ? DB.locreq.filter(r => (r.techs || []).includes(ME.id) && !(r.resp || {})[ME.id] && Date.now() - r.at < 3 * 36e5) : [];
 async function lrAnswer() { if (LRBUSY || !ME || ME.role !== 'tech' || document.hidden) return; const P = lrPending(); if (!P.length) return; LRBUSY = true;
-  try { const ok = await trkTick('req'); if (ok) { const at = Date.now(); P.forEach(r => { r.resp = Object.assign({}, r.resp, { [ME.id]: at }); }); save(); toast('سجل موقعك للمكتب', 'ok'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) { } }
+  try { const ok = await trkTick('req'); if (ok) { const at = Date.now(); P.forEach(r => { r.resp = Object.assign({}, r.resp, { [ME.id]: at }); }); save(); toast('تم تسجيل موقعك', 'ok'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) { } }
     else toast('ما گدرنا ناخذ موقعك، فعل خدمة الموقع', 'bad'); } finally { LRBUSY = false; } }
 setInterval(lrAnswer, 15000);
 async function tPing() { if (!ME || ME.role !== 'tech' || document.hidden) return; await geoCheck(); STORE.ping('on'); trkTick('auto'); }
