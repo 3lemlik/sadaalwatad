@@ -42,6 +42,10 @@ function matsSheet(t) {
     document.body.appendChild(d); });
 }
 function applyUse(t, r) { t.mats = r.mats; t.noMats = r.none; r.mats.forEach(x => DB.mov.push({ id: uid() + uid(), at: Date.now(), by: ME.id, tid: ME.id, kind: 'use', mat: x.mat, qty: x.qty, serials: x.serials || [], tk: t.id, tno: t.no })); }
+/* سيريال الجهاز: إذا ركب الفني جهاز جديد يظهر هو، والقديم يبقى مكتوب جنبه */
+const tkSerials = t => (t.mats || []).flatMap(x => x.serials || []);
+function tkSerialDd(t) { const N = tkSerials(t), o = t.sub.serial || ''; if (!N.length) return `<span dir="ltr">${esc(o || '—')}</span>`;
+  return `<span class="num" dir="ltr">${N.map(esc).join(' · ')}</span> <small class="hint">جهاز جديد${o && !N.includes(o) ? ` · القديم <span dir="ltr">${esc(o)}</span>` : ''}</small>`; }
 const matsLine = t => t.noMats ? 'لم تستخدم مواد' : (t.mats || []).map(x => `${MAT(x.mat).name} ${nf(x.qty)} ${MAT(x.mat).unit}${x.serials && x.serials.length ? ' (' + x.serials.join('، ') + ')' : ''}`).join(' · ');
 function matsBlock(t) { if (!t.mats && !t.noMats) return ''; return `<div class="sect">المواد المصروفة</div><div class="mt-tk">${t.noMats ? '<span class="hint">لم تستخدم مواد في هذه التذكرة</span>' : t.mats.map(x => `<div><b>${esc(MAT(x.mat).name)}</b><span class="num">${nf(x.qty)} ${esc(MAT(x.mat).unit)}</span>${x.serials && x.serials.length ? `<small class="num" dir="ltr">${x.serials.map(esc).join(' · ')}</small>` : ''}</div>`).join('')}${tkPrice(t)}</div>`; }
 function tkPrice(t) { if (t.noMats || !canP()) return ''; const U = DB.mov.filter(v => v.kind === 'use' && v.tk === t.id), L = U.length ? U : t.mats.map(x => ({ mat: x.mat, qty: x.qty, at: t.closedAt || Date.now() })), v = movVal(L);
