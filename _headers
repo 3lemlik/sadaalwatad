@@ -1,0 +1,10 @@
+/sw.js
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/demo/sw.js
+  Cache-Control: no-cache
+/demo/index.html
+  Cache-Control: no-cache
