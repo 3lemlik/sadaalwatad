@@ -40,12 +40,27 @@ setInterval(() => { const c = $('#tClk'); if (c) c.textContent = hm(Date.now());
 /* حالة الاتصال: إشارة كل دقيقة والتطبيق ظاهر، و«غير متصل» عند إخفائه أو إغلاقه */
 /* فحص خدمة الموقع: يرسل مع إشارة الاتصال حتى يعرف المكتب إذا أطفأها الفني */
 window.GEO = '?';
-function geoCheck() { const was = GEO; return new Promise(r => { if (!navigator.geolocation) { GEO = 'off'; return r(); } navigator.geolocation.getCurrentPosition(() => { GEO = 'on'; GTO = 0; if (LOCBAD) { LOCBAD = 0; if (TP === 'home' && !TT) renderTech(); } r(); }, e => { if (e.code === 3) { if (++GTO >= 2) GEO = 'off'; } else GEO = 'off'; r(); }, { enableHighAccuracy: false, maximumAge: 0, timeout: 12000 }); }).then(() => { if (GEO === 'off' && was !== 'off') locOff(); }); }
-let GTO = 0;
-async function tPing() { if (!ME || ME.role !== 'tech' || document.hidden) return; await geoCheck(); STORE.ping('on'); }
+function geoCheck() { const was = GEO; return new Promise(r => { if (!navigator.geolocation) { GEO = 'off'; return r(); } navigator.geolocation.getCurrentPosition(pos => { GEO = 'on'; GTO = 0; LASTPOS = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy, at: Date.now() }; if (LOCBAD) { LOCBAD = 0; if (TP === 'home' && !TT) renderTech(); } r(); }, e => { if (e.code === 3) { if (++GTO >= 2) GEO = 'off'; } else GEO = 'off'; r(); }, { enableHighAccuracy: false, maximumAge: 0, timeout: 12000 }); }).then(() => { if (GEO === 'off' && was !== 'off') locOff(); }); }
+let GTO = 0, LASTPOS = null;
+/* تنقلات الفني: يرسل موقعه أثناء الدوام كل نص ساعة، وكل ما يرجع للتطبيق */
+const TRK_EVERY = 30 * 6e4, TRK_OPEN = 2 * 6e4;
+const onDuty = () => { const a = ME && DB.att.find(x => x.tid === ME.id && x.day === dayKey(Date.now())); return !!(a && a.in && !a.out); };
+async function trkTick(src) { if (!ME || ME.role !== 'tech' || document.hidden || !onDuty()) return; const k = 'trk_' + ME.id, last = +(localStorage.getItem(k) || 0), gap = Date.now() - last;
+  if (src !== 'req' && gap < (src === 'open' ? TRK_OPEN : TRK_EVERY)) return; localStorage.setItem(k, Date.now());
+  try { const p = LASTPOS && Date.now() - LASTPOS.at < 9e4 ? LASTPOS : await getLoc(); const at = Date.now(), id = ME.id + '_' + at;
+    await FS.doc('trk/' + id).set({ tid: ME.id, at, day: dayKey(at), lat: p.lat, lng: p.lng, acc: Math.round(p.acc || 0), src: src || 'auto' }); }
+  catch (e) { localStorage.setItem(k, last); console.warn('trk', e); return false; } return true; }
+/* طلب الموقع من المكتب: يسجل موقعه تلقائيا إذا التطبيق مفتوح، وإذا مسدود يسجله أول ما يفتحه */
+let LRBUSY = false;
+const lrPending = () => ME ? DB.locreq.filter(r => (r.techs || []).includes(ME.id) && !(r.resp || {})[ME.id] && Date.now() - r.at < 3 * 36e5) : [];
+async function lrAnswer() { if (LRBUSY || !ME || ME.role !== 'tech' || document.hidden) return; const P = lrPending(); if (!P.length) return; LRBUSY = true;
+  try { const ok = await trkTick('req'); if (ok) { const at = Date.now(); P.forEach(r => { r.resp = Object.assign({}, r.resp, { [ME.id]: at }); }); save(); toast('سجل موقعك للمكتب', 'ok'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) { } }
+    else toast('ما گدرنا ناخذ موقعك، فعل خدمة الموقع', 'bad'); } finally { LRBUSY = false; } }
+setInterval(lrAnswer, 15000);
+async function tPing() { if (!ME || ME.role !== 'tech' || document.hidden) return; await geoCheck(); STORE.ping('on'); trkTick('auto'); }
 try { navigator.permissions && navigator.permissions.query({ name: 'geolocation' }).then(p => { p.onchange = () => { if (p.state === 'denied') { GEO = 'off'; STORE.ping(document.hidden ? 'bg' : 'on'); } else tPing(); }; }); } catch (e) { }
 setInterval(tPing, 30000);
-document.addEventListener('visibilitychange', () => { if (!ME || ME.role !== 'tech') return; document.hidden ? STORE.ping('bg') : tPing(); });
+document.addEventListener('visibilitychange', () => { if (!ME || ME.role !== 'tech') return; if (document.hidden) STORE.ping('bg'); else { tPing(); setTimeout(() => lrPending().length ? lrAnswer() : trkTick('open'), 1500); } });
 
 /* الموقع */
 function getLoc() { return new Promise((res, rej) => { if (!navigator.geolocation) return rej(new Error('المتصفح لا يدعم تحديد الموقع'));

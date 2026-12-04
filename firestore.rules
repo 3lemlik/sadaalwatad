@@ -63,6 +63,19 @@ service cloud.firestore {
       allow create: if active();
       allow update: if admin();
     }
+    match /locreq/{id} {
+      allow read: if staff() || (tech() && request.auth.uid in resource.data.techs);
+      allow create: if staff();
+      allow update: if staff() || (tech() && request.auth.uid in resource.data.techs
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['resp'])
+        && request.resource.data.resp.diff(resource.data.resp).affectedKeys().hasOnly([request.auth.uid]));
+      allow delete: if admin();
+    }
+    match /trk/{id} {
+      allow read: if staff() || (tech() && own(resource.data));
+      allow create: if tech() && request.resource.data.tid == request.auth.uid;
+      allow delete: if admin();
+    }
     match /presence/{uid} {
       allow read: if staff();
       allow write: if tech() && request.auth.uid == uid;

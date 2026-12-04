@@ -129,3 +129,33 @@ function openCam(info) {
     });
   });
 }
+
+/* ===== تنقلات الفني خلال يوم: نقاط التتبع + مواقع الحضور والتذاكر، مع الفترات اللي ما وصل بيها موقع ===== */
+const TRK_SRC = { auto: 'موقع تلقائي', open: 'فتح التطبيق', req: 'رد على طلب الموقع' };
+async function trailView(tid, day) { const u = U(tid), m = document.createElement('div'); m.className = 'mdl mapm';
+  m.innerHTML = `<div class="mbox wide trl"><div class="mh"><h3>تنقلات ${esc(u.name)}</h3><span class="sp" style="flex:1"></span><input class="inp num" type="date" id="trD" value="${day}" max="${dayKey(Date.now())}" style="width:auto;height:36px"><button class="ib" data-close>${ic('x')}</button></div>
+    <div class="trl-b"><div class="mapw"><div class="map" id="mapC"><div class="map-l">جار تحميل الخريطة…</div></div></div><div class="trl-l" id="trL"><div class="empty">جار التحميل…</div></div></div></div>`;
+  m.addEventListener('click', e => { if (e.target === m || e.target.closest('[data-close]')) m.remove(); }); document.body.appendChild(m);
+  m.querySelector('#trD').onchange = e => { m.remove(); trailView(tid, e.target.value || day); };
+  let pts = []; try { const s = await FS.collection('trk').where('tid', '==', tid).where('day', '==', day).get(); s.docs.forEach(d => { const x = d.data(); pts.push({ at: x.at, lat: x.lat, lng: x.lng, acc: x.acc, t: TRK_SRC[x.src] || 'موقع', k: 'trk' }); }); }
+  catch (x) { console.warn(x); m.querySelector('#trL').innerHTML = `<div class="empty">${x.code === 'permission-denied' ? 'قواعد Firebase غير محدثة' : 'تعذر تحميل التنقلات'}</div>`; }
+  const a = DB.att.find(x => x.tid === tid && x.day === day);
+  if (a && a.in && a.in.loc) pts.push({ at: a.in.at, ...a.in.loc, t: 'تسجيل حضور', k: 'att' }); if (a && a.out && a.out.loc) pts.push({ at: a.out.at, ...a.out.loc, t: 'تسجيل انصراف', k: 'att' });
+  (a && a.gaps || []).forEach(g => { if (g.out && g.out.loc) pts.push({ at: g.out.at, ...g.out.loc, t: 'تسجيل انصراف', k: 'att' }); if (g.in && g.in.loc) pts.push({ at: g.in.at, ...g.in.loc, t: 'تسجيل حضور', k: 'att' }); });
+  DB.tickets.forEach(t => t.updates.forEach(x => { if (x.by === tid && x.loc && dayKey(x.at) === day) pts.push({ at: x.at, lat: x.loc.lat, lng: x.loc.lng, acc: x.loc.acc, t: `${x.kind === 'arr' ? 'وصل إلى المشترك' : x.kind === 'res' ? 'حل التذكرة' : 'تحديث'} #${t.no}`, k: 'tk', sub: t.sub.name }); }));
+  pts = pts.filter(p => isFinite(p.lat) && isFinite(p.lng)).sort((x, y) => x.at - y.at);
+  const end = a && a.in ? (a.out ? a.out.at : day === dayKey(Date.now()) ? Date.now() : null) : null, GAP = 40 * 6e4, rows = [];
+  pts.forEach((p, i) => { if (i && p.at - pts[i - 1].at > GAP) rows.push({ gap: [pts[i - 1].at, p.at] }); rows.push(p); });
+  if (pts.length && end && end - pts[pts.length - 1].at > GAP) rows.push({ gap: [pts[pts.length - 1].at, end], open: !a.out });
+  const gaps = rows.filter(r => r.gap).length; let n = 0;
+  m.querySelector('#trL').innerHTML = `<div class="trl-s"><span><b class="num">${pts.length}</b> موقع</span><span><b class="num" style="color:${gaps ? 'var(--bad)' : 'var(--ok)'}">${gaps}</b> فترة بدون موقع</span>${a && a.in ? `<span>${hm(a.in.at)} ← ${a.out ? hm(a.out.at) : 'الآن'}</span>` : '<span>لم يسجل حضور</span>'}</div>` +
+    (rows.length ? rows.map(r => r.gap ? `<div class="trl-g">${ic('alert')}<span>لا يوجد موقع من <b class="num">${hm(r.gap[0])}</b> إلى <b class="num">${r.open ? 'الآن' : hm(r.gap[1])}</b><small>${durTxt(r.gap[1] - r.gap[0])}</small></span></div>`
+      : `<div class="trl-i k-${r.k}" data-pi="${n}"><span class="trl-n num">${++n}</span><span class="trl-t"><b>${r.t}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><span class="num trl-h">${hm(r.at)}</span></div>`).join('') : '<div class="empty">لا توجد مواقع لهذا اليوم.</div>');
+  let L; try { L = await loadMap(); } catch (x) { m.querySelector('.map-l').textContent = x.message; return; }
+  const el = m.querySelector('#mapC'); el.innerHTML = ''; const map = L.map(el); tiles(L).addTo(map); const o = DB.settings.office, mk = [];
+  if (o && o.set) L.marker([o.lat, o.lng], { icon: pinIcon(L, 'office', ic('home')) }).addTo(map).bindPopup('<b>المكتب</b>');
+  if (pts.length > 1) L.polyline(pts.map(p => [p.lat, p.lng]), { color: '#018DE5', weight: 3, opacity: .7, dashArray: '6 6' }).addTo(map);
+  pts.forEach((p, i) => mk.push(L.marker([p.lat, p.lng], { icon: pinIcon(L, p.k === 'tk' ? 'sub' : 'tech', i + 1) }).addTo(map).bindPopup(`<div class="mpop"><b>${p.t}</b>${p.sub ? esc(p.sub) + '<br>' : ''}${hm(p.at)}<small>±${Math.round(p.acc || 0)}م</small></div>`)));
+  if (pts.length > 1) map.fitBounds(pts.map(p => [p.lat, p.lng]), { padding: [40, 40], maxZoom: 16 }); else if (pts.length) map.setView([pts[0].lat, pts[0].lng], 16); else if (o && o.set) map.setView([o.lat, o.lng], 14); else map.setView([31.31, 45.28], 13);
+  setTimeout(() => map.invalidateSize(), 250);
+  m.querySelector('#trL').addEventListener('click', e => { const r = e.target.closest('[data-pi]'); if (!r) return; const i = +r.dataset.pi; map.setView([pts[i].lat, pts[i].lng], 17); mk[i].openPopup(); }); }
