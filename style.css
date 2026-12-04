@@ -809,3 +809,6 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .zn-c{border-color:rgba(224,120,43,.45)}.zn-c .card-h h3{color:#c2601a}
 .zn-t{margin:0;color:var(--dim);font-size:13.5px;line-height:1.8}
 .trl-i.k-out .trl-n{background:var(--bad);color:#fff}
+.mt-pr{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:8px;padding-top:10px;border-top:1px dashed var(--line2)}
+.mt-pr span{color:var(--dim);font-size:13px}.mt-pr b{font-size:16px;color:var(--ink)}.mt-pr small{color:var(--faint);font-size:12px;margin-inline-start:auto}
+.pr-t td{vertical-align:middle}.pr-t .inp{height:38px;max-width:130px}.pr-t .pr-p{font-weight:700;color:var(--ok)}

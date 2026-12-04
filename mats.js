@@ -43,7 +43,9 @@ function matsSheet(t) {
 }
 function applyUse(t, r) { t.mats = r.mats; t.noMats = r.none; r.mats.forEach(x => DB.mov.push({ id: uid() + uid(), at: Date.now(), by: ME.id, tid: ME.id, kind: 'use', mat: x.mat, qty: x.qty, serials: x.serials || [], tk: t.id, tno: t.no })); }
 const matsLine = t => t.noMats ? 'لم تستخدم مواد' : (t.mats || []).map(x => `${MAT(x.mat).name} ${nf(x.qty)} ${MAT(x.mat).unit}${x.serials && x.serials.length ? ' (' + x.serials.join('، ') + ')' : ''}`).join(' · ');
-function matsBlock(t) { if (!t.mats && !t.noMats) return ''; return `<div class="sect">المواد المصروفة</div><div class="mt-tk">${t.noMats ? '<span class="hint">لم تستخدم مواد في هذه التذكرة</span>' : t.mats.map(x => `<div><b>${esc(MAT(x.mat).name)}</b><span class="num">${nf(x.qty)} ${esc(MAT(x.mat).unit)}</span>${x.serials && x.serials.length ? `<small class="num" dir="ltr">${x.serials.map(esc).join(' · ')}</small>` : ''}</div>`).join('')}</div>`; }
+function matsBlock(t) { if (!t.mats && !t.noMats) return ''; return `<div class="sect">المواد المصروفة</div><div class="mt-tk">${t.noMats ? '<span class="hint">لم تستخدم مواد في هذه التذكرة</span>' : t.mats.map(x => `<div><b>${esc(MAT(x.mat).name)}</b><span class="num">${nf(x.qty)} ${esc(MAT(x.mat).unit)}</span>${x.serials && x.serials.length ? `<small class="num" dir="ltr">${x.serials.map(esc).join(' · ')}</small>` : ''}</div>`).join('')}${tkPrice(t)}</div>`; }
+function tkPrice(t) { if (t.noMats || !canP()) return ''; const U = DB.mov.filter(v => v.kind === 'use' && v.tk === t.id), L = U.length ? U : t.mats.map(x => ({ mat: x.mat, qty: x.qty, at: t.closedAt || Date.now() })), v = movVal(L);
+  return v.s || v.b ? `<div class="mt-pr"><span>المبلغ على المشترك</span><b class="num">${iqd(v.s)}</b><small>الكلفة ${fmtN(v.b)} · الربح ${fmtN(v.p)}</small></div>` : ''; }
 
 /* عهدة الفني في تطبيقه */
 function myCustody() { const M = ITEMS(); return `<div class="card card-b cst"><div class="spd-h"><span class="spd-ic">${ic('box')}</span><div><b>عهدتي</b><small>المواد الموجودة بذمتك الآن</small></div></div>
@@ -61,7 +63,7 @@ const isDevName = n => /onu|ont|راوتر|router/i.test(n);
 let MVT = '', SERQ = '';
 let MVP = '';
 function pMats(el) { const M = ITEMS(), T = techs(), L = DB.mov.filter(v => (!MVT || v.tid === MVT || (v.kind === 'in' && !MVT)) && inPer(v.at, MVP)).sort((a, b) => b.at - a.at).slice(0, 150), F = serialFind(SERQ);
-  el.innerHTML = `<div class="ph"><div><h2>المواد والعهدة</h2></div><span class="sp"></span><button class="btn grad" data-mvin>${ic('plus')}إضافة مواد</button><button class="btn okb" data-cart="give">${ic('box')}تسليم لفني</button><button class="btn sec" data-cart="ret">${ic('back')}استرجاع</button></div>
+  el.innerHTML = `<div class="ph"><div><h2>المواد والعهدة</h2></div><span class="sp"></span>${canP() ? `<button class="btn soft" data-prices>${ic('edit')}الأسعار</button>` : ''}<button class="btn grad" data-mvin>${ic('plus')}إضافة مواد</button><button class="btn okb" data-cart="give">${ic('box')}تسليم لفني</button><button class="btn sec" data-cart="ret">${ic('back')}استرجاع</button></div>
   <div class="wh">${M.map(x => { const st = stock(x.id), at = atTechs(x.id), low = st <= 3; return `<div class="card wh-c ${low ? 'low' : ''}"><div class="wh-h"><b>${esc(x.name)}</b>${x.dev ? '<span class="bdg prog plain">جهاز</span>' : ''}<span class="sp"></span>${can('mats') ? `<button class="ib sm" data-matedit="${x.id}" title="تعديل">${ic('edit')}</button><button class="ib sm" data-matdel="${x.id}" title="حذف">${ic('trash')}</button>` : ''}</div>
     <div class="wh-n"><b class="num ${st < 0 ? 'neg' : ''}">${nf(st)}</b><span>${esc(x.unit)} بالمخزن</span></div><div class="wh-f"><span>عند الفنيين <b class="num">${nf(at)}</b></span>${low ? `<span class="wh-w">${st <= 0 ? 'نفد من المخزن' : 'قارب على النفاد'}</span>` : ''}</div>
     <button class="wh-add" data-mvin="${x.id}">${ic('plus')}تعزيز الكمية</button></div>`; }).join('')}${can('mats') ? `<button class="wh-new" data-mvin="new">${ic('plus')}<span>مادة جديدة</span></button>` : ''}</div>
@@ -123,17 +125,39 @@ async function matDel(id) { const x = MAT(id); const used = DB.mov.some(v => v.m
   if (!(await ask({ title: `حذف المادة ${esc(x.name)}`, text: used ? 'لهذه المادة حركات سابقة، ستختفي من المخزن والتسليم والصرف، ويبقى اسمها ظاهرا في السجلات القديمة.' : 'ستحذف المادة من القائمة.', tone: 'bad', icon: 'trash', ok: 'حذف' }))) return;
   DB.settings.mats = used ? flatMats().map(o => o.id === id ? { ...o, hidden: true } : o) : flatMats().filter(o => o.id !== id); logA(`حذف المادة ${x.name}`); save(); toast('حذفت المادة', 'ok'); renderDesk(); }
 
+/* أسعار المواد: سجل لكل بند [{at, b: الشراء, s: البيع}]، وكل حركة تنحسب بالسعر اللي جان وكتها */
+const canP = () => typeof can === 'function' && can('price');
+const PRC = () => (DB.prices && DB.prices.items) || {};
+function pAt(id, at) { const H = PRC()[id]; if (!H || !H.length) return null; let r = H[0]; H.forEach(h => { if (h.at <= at) r = h; }); return r; }
+const pNow = id => pAt(id, Date.now());
+const iqd = n => fmtN(n) + ' د.ع';
+function movVal(L) { let b = 0, s = 0, miss = 0; L.forEach(v => { const p = pAt(v.mat, v.at); if (!p) { miss++; return; } b += (p.b || 0) * v.qty; s += (p.s || 0) * v.qty; }); return { b, s, p: s - b, miss }; }
+function priceSheet() { const M = ITEMS();
+  const m = modal('أسعار المواد', `<p class="hint" style="margin:0 0 12px">السعر الجديد يطبق على الصرف من الآن، والتقارير السابقة تبقى بأسعارها.</p><div class="tw"><table class="tbl pr-t"><thead><tr><th>المادة</th><th>سعر الشراء</th><th>سعر البيع</th><th>الربح</th></tr></thead><tbody>${M.map(x => { const p = pNow(x.id) || {}; return `<tr data-pr="${x.id}"><td><b>${esc(x.name)}</b><small class="hint"> / ${esc(x.unit)}</small></td><td><input class="inp num" type="number" inputmode="numeric" min="0" data-pb value="${p.b != null ? p.b : ''}" placeholder="0" dir="ltr"></td><td><input class="inp num" type="number" inputmode="numeric" min="0" data-ps value="${p.s != null ? p.s : ''}" placeholder="0" dir="ltr"></td><td class="num pr-p"></td></tr>`; }).join('')}</tbody></table></div>`, `<button class="btn grad" data-ok>حفظ الأسعار</button><button class="btn sec" data-close>إلغاء</button>`);
+  const calc = () => m.querySelectorAll('[data-pr]').forEach(r => { const b = +r.querySelector('[data-pb]').value || 0, s = +r.querySelector('[data-ps]').value || 0, c = r.querySelector('.pr-p'); c.textContent = b || s ? fmtN(s - b) : '—'; c.style.color = s - b < 0 ? 'var(--bad)' : ''; });
+  m.addEventListener('input', calc); calc();
+  m.querySelector('[data-ok]').onclick = async () => { const P = JSON.parse(JSON.stringify(PRC())), now = Date.now(), ch = [];
+    m.querySelectorAll('[data-pr]').forEach(r => { const id = r.dataset.pr, bi = r.querySelector('[data-pb]').value, si = r.querySelector('[data-ps]').value; if (bi === '' && si === '') return; const b = +bi || 0, s = +si || 0, c = pNow(id);
+      if (c && c.b === b && c.s === s) return; (P[id] = P[id] || []).push({ at: now, b, s }); ch.push(MAT(id).name); });
+    if (!ch.length) return m.remove();
+    try { await FS.doc('prices/main').set({ items: P, at: now, by: ME.id }); DB.prices = { items: P }; logA(`تعديل أسعار: ${ch.join('، ')}`); save(); m.remove(); toast('تم حفظ الأسعار', 'ok'); renderDesk(); }
+    catch (e) { toast(e.code === 'permission-denied' ? 'قواعد Firebase غير محدثة' : 'تعذر الحفظ', 'bad'); } }; }
+
 /* تقرير المواد */
 /* تقرير صرف المواد: الفني، كم صرف، وشنو صرف */
 const matTxt = L => L.filter(([, q]) => q).map(([x, q]) => `${x.name}\u200F: ${nf(q)}`).join('\n') || '—';
 function matsRep(mk) { const M = ITEMS(), P = DB.mov.filter(v => v.kind === 'use' && inPer(v.at, mk)), q = (L, id) => L.filter(v => v.mat === id).reduce((a, v) => a + v.qty, 0);
   const R = techs().map(u => { const X = P.filter(v => v.tid === u.id); return { u, n: X.reduce((a, v) => a + v.qty, 0), tk: new Set(X.map(v => v.tk)).size, L: M.map(x => [x, q(X, x.id)]) }; }).sort((a, b) => b.n - a.n);
   return { title: 'صرف المواد', period: perName(mk), sum: [['المصروف', nf(P.reduce((a, v) => a + v.qty, 0))], ['تذاكر بمواد', new Set(P.map(v => v.tk)).size], ...M.map(x => [x.name, q(P, x.id)]).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => [n, nf(v)])],
-    cols: ['الفني', 'عدد المصروف', 'تذاكر', 'المواد المصروفة'], rows: R.map(r => [r.u.name, nf(r.n), r.tk, matTxt(r.L)]) }; }
+    cols: ['الفني', 'عدد المصروف', 'تذاكر', 'المواد المصروفة'], rows: R.map(r => [r.u.name, nf(r.n), r.tk, matTxt(r.L)]), ...(canP() ? priceCols(P, R) : {}) }; }
+function priceCols(P, R) { const t = movVal(P), V = R.map(r => movVal(P.filter(v => v.tid === r.u.id)));
+  return { sum: [['المصروف', nf(P.reduce((a, v) => a + v.qty, 0))], ['الكلفة', iqd(t.b)], ['البيع', iqd(t.s)], ['الربح', iqd(t.p)], ...(t.miss ? [['بدون سعر', t.miss + ' حركة']] : [])], cols: ['الفني', 'عدد المصروف', 'تذاكر', 'المواد المصروفة', 'الكلفة', 'البيع', 'الربح'],
+    rows: R.map((r, i) => [r.u.name, nf(r.n), r.tk, matTxt(r.L), fmtN(V[i].b), fmtN(V[i].s), fmtN(V[i].p)]) }; }
 /* تقرير العهدة: شنو بعهدة كل فني الآن */
 function custRep() { const M = ITEMS(), R = techs().map(u => { const L = M.map(x => [x, Math.max(0, bal(u.id, x.id))]); return { u, n: L.reduce((a, [, q]) => a + q, 0), L }; }).sort((a, b) => b.n - a.n);
   return { title: 'عهدة الفنيين', period: `لغاية ${perName(dayKey(Date.now()) + '~' + dayKey(Date.now())).replace('يوم ', '')}`, sum: [['مجموع العهدة', nf(R.reduce((a, r) => a + r.n, 0))], ...M.map(x => [x.name, R.reduce((a, r) => a + Math.max(0, bal(r.u.id, x.id)), 0)]).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([n, v]) => [n, nf(v)])],
-    cols: ['الفني', 'عدد القطع', 'المواد'], rows: R.map(r => [r.u.name, nf(r.n), matTxt(r.L)]) }; }
+    cols: ['الفني', 'عدد القطع', 'المواد'], rows: R.map(r => [r.u.name, nf(r.n), matTxt(r.L)]), ...(canP() ? (() => { const V = R.map(r => r.L.reduce((a, [x, q]) => a + q * ((pNow(x.id) || {}).b || 0), 0));
+      return { sum: [['مجموع العهدة', nf(R.reduce((a, r) => a + r.n, 0))], ['قيمتها بسعر الشراء', iqd(V.reduce((a, v) => a + v, 0))]], cols: ['الفني', 'عدد القطع', 'المواد', 'القيمة'], rows: R.map((r, i) => [r.u.name, nf(r.n), matTxt(r.L), fmtN(V[i])]) }; })() : {}) }; }
 
 /* خانة سيريال لكل جهاز مستخدم (إلزامية على الفني) */
 function snFields(row) { const box = row && row.querySelector('.mt-sn'); if (!box) return; const n = Math.min(20, Math.max(0, parseInt(row.querySelector('.mt-q input').value) || 0)), cur = [...box.querySelectorAll('input')].map(i => i.value);
