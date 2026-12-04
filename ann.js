@@ -15,7 +15,7 @@ function pAnn(el) { const L = DB.ann.slice().sort((a, b) => b.at - a.at);
 function annSheet() { let G = 'tech'; const SU = () => staffUsers().filter(u => u.id !== ME.id);
   const m = modal('تبليغ جديد', `<div class="fld"><label>العنوان <i>*</i></label><input class="inp" id="anT" placeholder="مثال: تغيير موعد الدوام يوم الخميس"></div>
     <div class="fld"><label>نص التبليغ <i>*</i></label><textarea class="inp" id="anB" rows="5" placeholder="اكتب التفاصيل كاملة"></textarea></div>
-    ${isAdmin() ? `<div class="fld"><label>الجهة</label><div class="seg" id="anG"><button type="button" data-g="tech" class="on">الفنيون</button><button type="button" data-g="staff">الموظفون</button></div></div>` : ''}
+    ${isAdmin() ? `<div class="fld"><label>الجهة</label><div class="seg" id="anG"><button type="button" data-g="tech" class="on">الفريق الفني</button><button type="button" data-g="staff">الموظفون</button></div></div>` : ''}
     <div class="fld"><label>يصل إلى</label><div class="mt-s" id="anTo"></div></div>
     <label class="mt-none"><input type="checkbox" id="anI"> تبليغ مهم: يظهر فور فتح التطبيق ولا يختفي حتى يؤكد الاطلاع</label>`,
     `<button class="btn grad" data-ok>${ic('bell')}إرسال التبليغ</button><button class="btn sec" data-close>إلغاء</button>`);
