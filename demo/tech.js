@@ -6,6 +6,7 @@ function renderTech() { if (TT) return techTicket(TT);
   let body = '';
   if (TP === 'home') body = `<div class="card att-card"><div class="row att-top ${on ? 'on' : ''}"><div style="flex:1"><div class="st">${on ? 'في الدوام منذ ' + hm(a.in.at) : a && a.out ? 'انتهى دوامك اليوم' : 'لم تسجل حضورك بعد'}</div><div class="clk num" id="tClk">${hm(Date.now())}</div></div>
      ${a && a.out ? `<button class="btn lg pch in" data-t="punch">${ic('fp')}تسجيل حضور</button>` : `<button class="btn lg pch ${on ? 'out' : 'in'}" data-t="punch">${ic('fp')}${on ? 'تسجيل الانصراف' : 'تسجيل الحضور'}</button>`}</div>
+     ${attFree(ME) ? `<div class="hint" style="margin-top:10px">${ic('pin')} مسموح لك تسجيل الحضور من خارج المكتب ${ME.attFree.until === 'always' ? 'دائما' : ME.attFree.until === dayKey(Date.now()) ? 'اليوم' : 'لغاية ' + ME.attFree.until.slice(8) + '/' + ME.attFree.until.slice(5, 7)}</div>` : ''}
      ${!on ? leaveRow() : ''}
      ${LOCBAD && on ? `<div class="warnbox" style="margin-top:12px;background:var(--bad-soft);border-color:color-mix(in srgb,var(--bad) 35%,transparent)">${ic('alert')}<div><b style="color:var(--bad)">خدمة الموقع متوقفة</b><span class="hint">لن يحتسب دوامك حتى تعيد تفعيلها، وقد أبلغت الإدارة.</span></div></div>` : ''}
      <div class="att-steps"><div><b>${t12((ME.shift || {}).start || '09:00')}</b>بداية الدوام</div><div><b>${t12((ME.shift || {}).end || '17:00')}</b>نهاية الدوام</div><div><b class="num">${a && a.in ? durTxt(attDur(a)) : '—'}</b>مدة اليوم</div></div></div>
@@ -88,7 +89,7 @@ function locOff() { if (GEO !== 'off') { GEO = 'off'; STORE.ping(document.hidden
 async function punch() { const a = attToday(ME.id), out = a && a.in && !a.out, resume = a && a.in && a.out;
   if (out && !(await ask({ title: 'تسجيل الانصراف', text: 'يمكنك تسجيل الحضور مرة أخرى إذا رجعت للدوام.', tone: 'bad', icon: 'fp', ok: 'تسجيل الانصراف', cancel: 'البقاء في الدوام' }))) return; toast('جار التحقق من موقعك…');
   let loc; try { loc = await getLoc(); } catch (e) { return toast(e.message, 'bad'); }
-  const d = distM(loc, DB.settings.office); if (d > DB.settings.office.radius + Math.min(loc.acc || 0, 60)) return toast(`لا يمكن التسجيل خارج المكتب، أنت على بعد ${fmtN(d)} م`, 'bad');
+  const d = distM(loc, DB.settings.office), far = d > DB.settings.office.radius + Math.min(loc.acc || 0, 60); if (far && !attFree(ME)) return toast(`لا يمكن التسجيل خارج المكتب، أنت على بعد ${fmtN(d)} م`, 'bad'); if (far) loc.free = true;
   if (resume) { (a.gaps = a.gaps || []).push({ from: a.out.at, to: Date.now() }); a.out = null; LOCBAD = 0; toast('تم تسجيل الحضور من جديد', 'ok'); }
   else if (out) { a.out = { at: Date.now(), loc }; stopWatch(); toast('تم تسجيل الانصراف، يعطيك العافية', 'ok'); } else { DB.att.push({ id: uid(), tid: ME.id, day: dayKey(Date.now()), in: { at: Date.now(), loc }, out: null }); LOCBAD = 0; toast('تم تسجيل الحضور', 'ok'); }
   save(); renderTech(); }

@@ -862,3 +862,8 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .cmt-f{display:flex;gap:8px;align-items:flex-end;margin-top:10px}.cmt-f .inp{flex:1;min-height:42px;resize:none;line-height:1.5;padding-top:10px}
 .old-b{display:flex;justify-content:center;padding:14px;border-top:1px solid var(--line)}
 .lv-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px dashed var(--line2)}
+/* خريطة الفريق الفني */
+.tmap-w{height:380px;border-top:1px solid var(--line)}.tmap{width:100%;height:100%}
+@media(max-width:700px){.tmap-w{height:300px}}
+.tpin{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 12px -2px rgba(0,0,0,.35);color:#fff;font-size:11.5px;font-weight:800;background:#13A86E}
+.tpin.busy{background:#E39A12}.tpin.out{background:#E5484D}

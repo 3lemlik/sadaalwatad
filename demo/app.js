@@ -61,6 +61,10 @@ function perBind(root, id, cb) { const w = root.querySelector('#' + id); if (!w)
   sel.onchange = () => { const v = sel.value; if (v === 'cus') { PERC.add(id); const t = dayKey(Date.now()); return cb(t.slice(0, 8) + '01~' + t); } PERC.delete(id); cb(v); };
   if (F) { const set = () => { let a = F.value, b = T.value; if (!a || !b) return; if (a > b) [a, b] = [b, a]; cb(a + '~' + b); }; F.onchange = set; T.onchange = set; } }
 /* غياب اليوم: قرار غياب من المكتب، أو بلاغ غياب من الفني ما لم يسجل حضور بنفس اليوم */
+/* صاحب النظام: حساب المدير الأول اللي أنشأ النظام */
+const isOwner = () => !!(ME && window.OWNER && ME.id === window.OWNER);
+/* استثناء الحضور من خارج المكتب: يومي، لغاية تاريخ، أو دائم */
+const attFree = u => { const f = u && u.attFree; return !!(f && (f.until === 'always' || f.until >= dayKey(Date.now()))); };
 const leaveOf = (tid, day) => DB.alerts.find(x => x.tid === tid && x.type === 'leave' && x.day === day);
 function absOf(tid, day) { const ab = DB.alerts.find(x => x.tid === tid && x.status === 'absent' && dayKey(x.at) === day); if (ab) return ab; const lv = leaveOf(tid, day); if (!lv) return null; const a = DB.att.find(x => x.tid === tid && x.day === day); return a && a.in ? null : lv; }
 function techStats(tid, mk = monthKey(Date.now())) {

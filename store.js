@@ -37,6 +37,7 @@ const STORE = {
   start(me) {
     this.reset(); const now = Date.now(), D = 864e5, staff = me.role !== 'tech', c = n => FS.collection(n);
     this.listen('users', c('users'));
+    FS.doc('meta/setup').get().then(s => { window.OWNER = s.exists ? s.data().by : null; this.changed(); }).catch(() => { });
     this.unsubs.push(FS.doc('settings/main').onSnapshot(s => { if (s.exists) { DB.settings = Object.assign(DB.settings, s.data()); this.knownSet = stable(DB.settings); } this.changed(); }, e => this.err(e)));
     this.unsubs.push(FS.doc('prices/sale').onSnapshot(s => { DB.sale = s.exists ? Object.assign({ items: {} }, s.data()) : { items: {} }; this.changed(); }, e => this.err(e, 'sale')));
     DB.prices = { items: {} }; if (me.role === 'admin' || (me.role === 'office' && me.perms && me.perms.price)) this.unsubs.push(FS.doc('prices/main').onSnapshot(s => { DB.prices = s.exists ? Object.assign({ items: {} }, s.data()) : { items: {} }; this.changed(); }, e => this.err(e, 'prices')));
