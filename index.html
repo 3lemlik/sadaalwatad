@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0253AC">
-<meta name="app-build" content="2026.12.05-2">
+<meta name="app-build" content="2026.12.05-3">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="صدى الوتد">
@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Rubik:wght@500;600;700&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem('sat_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="style.css?v=2026.12.05-2">
+<link rel="stylesheet" href="style.css?v=2026.12.05-3">
 </head>
 <body>
 <div id="root"></div>
@@ -25,17 +25,17 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js?v=2026.12.05-2"></script>
-<script src="app.js?v=2026.12.05-2"></script>
-<script src="store.js?v=2026.12.05-2"></script>
-<script src="push.js?v=2026.12.05-2"></script>
-<script src="extra.js?v=2026.12.05-2"></script>
-<script src="desk.js?v=2026.12.05-2"></script>
-<script src="mats.js?v=2026.12.05-2"></script>
-<script src="ann.js?v=2026.12.05-2"></script>
-<script src="subs.js?v=2026.12.05-2"></script>
-<script src="work.js?v=2026.12.05-2"></script>
-<script src="tech.js?v=2026.12.05-2"></script>
+<script src="firebase-config.js?v=2026.12.05-3"></script>
+<script src="app.js?v=2026.12.05-3"></script>
+<script src="store.js?v=2026.12.05-3"></script>
+<script src="push.js?v=2026.12.05-3"></script>
+<script src="extra.js?v=2026.12.05-3"></script>
+<script src="desk.js?v=2026.12.05-3"></script>
+<script src="mats.js?v=2026.12.05-3"></script>
+<script src="ann.js?v=2026.12.05-3"></script>
+<script src="subs.js?v=2026.12.05-3"></script>
+<script src="work.js?v=2026.12.05-3"></script>
+<script src="tech.js?v=2026.12.05-3"></script>
 <script>['gesturestart','gesturechange'].forEach(function(n){document.addEventListener(n,function(e){e.preventDefault()},{passive:false})});document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},{passive:false});
 boot(); /* تحديث تلقائي: إذا نزلت نسخة جديدة يتحدث النظام وحده */
 var BUILD=document.querySelector('meta[name=app-build]').content;function chkUpd(){fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/name="app-build" content="([^"]+)"/);if(m&&m[1]!==BUILD){if(document.querySelector('.mdl,.drw-wrap,.lb,.dlg')||(document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))){window.__upd=1;return}location.reload()}}).catch(function(){})}setInterval(chkUpd,60000);document.addEventListener('visibilitychange',function(){if(!document.hidden)chkUpd()});document.addEventListener('click',function(){if(window.__upd&&!document.querySelector('.mdl,.drw-wrap,.lb,.dlg'))setTimeout(chkUpd,500)});
