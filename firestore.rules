@@ -7,6 +7,7 @@ service cloud.firestore {
     function active() { return signed() && exists(uref()) && me().get('off', false) != true; }
     function admin() { return active() && me().role == 'admin'; }
     function staff() { return active() && me().role in ['admin', 'office']; }
+    function owner() { return get(/databases/$(db)/documents/meta/setup).data.by; }
     function can(p) { return admin() || (staff() && me().get('perms', {}).get(p, false) == true); }
     function tech() { return active() && me().role == 'tech'; }
     function own(d) { return d.tid == request.auth.uid; }
@@ -28,8 +29,9 @@ service cloud.firestore {
       allow create: if admin() || (can('techs') && request.resource.data.role == 'tech')
         || (signed() && request.auth.uid == uid && request.resource.data.role == 'admin'
             && !exists(/databases/$(db)/documents/meta/setup));
-      allow update: if (admin() && !(request.auth.uid == uid && (request.resource.data.get('off', false) == true || request.resource.data.role != 'admin')))
-        || (can('techs') && resource.data.role == 'tech' && request.resource.data.role == 'tech');
+      allow update: if ((admin() && !(request.auth.uid == uid && (request.resource.data.get('off', false) == true || request.resource.data.role != 'admin')))
+        || (can('techs') && resource.data.role == 'tech' && request.resource.data.role == 'tech'))
+        && (!('attFree' in request.resource.data.diff(resource.data).affectedKeys()) || request.auth.uid == owner());
       allow delete: if admin() && request.auth.uid != uid;
     }
     match /tickets/{id} {
