@@ -21,7 +21,7 @@ function renderDesk() { $$('.drw-wrap').forEach(x => x.remove()); const pend = D
    <div class="me"><span class="av">${esc(initials(ME.name))}</span><div class="jx"><b>${esc(ME.name)}</b><small>${ME.role === 'admin' ? 'مدير النظام' : 'موظف المكتب'}</small></div><button class="ib" data-act="theme" title="تبديل الوضع">${ic(document.documentElement.dataset.theme === 'dark' ? 'sun' : 'moon')}</button><button class="ib" data-act="logout" title="تسجيل الخروج">${ic('out')}</button></div></aside>
    <div class="main"><header class="top"><button class="ib menu-b" data-act="menu">${ic('menu')}</button><div><h1>${TITLES[PG]}</h1><div class="crumb">${DAYS[new Date().getDay()]}، ${new Date().getDate()} ${MON[new Date().getMonth()]} ${new Date().getFullYear()}</div></div><span class="sp"></span>
     <label class="srchb">${ic('srch')}<input id="gq" placeholder="بحث برقم التذكرة أو اسم المشترك أو الهاتف"></label>
-    <button class="ib bell" data-pg="att" title="التنبيهات">${ic('bell')}${pend ? '<i class="dot"></i>' : ''}</button><button class="btn sec" data-act="call">${ic('call')}<span>تكت عمل</span></button><button class="btn grad" data-act="newt">${ic('plus')}<span>تذكرة جديدة</span></button></header>
+    ${(() => { const L = annFor(ME.id), n = L.filter(a => !(a.reads || {})[ME.id]).length; return L.length ? `<button class="ib bell" data-annme title="تبليغات الإدارة">${ic('mega')}${n ? `<i class="dot"></i>` : ''}</button>` : ''; })()}<button class="ib bell" data-pg="att" title="التنبيهات">${ic('bell')}${pend ? '<i class="dot"></i>' : ''}</button><button class="btn sec" data-act="call">${ic('call')}<span>تكت عمل</span></button><button class="btn grad" data-act="newt">${ic('plus')}<span>تذكرة جديدة</span></button></header>
    <section class="page" id="page"></section></div></div>`;
   $('#gq').onkeydown = e => { if (e.key === 'Enter') { TF.q = e.target.value.trim(); TF.st = 'all'; go('tickets'); } };
   renderPage(); }
@@ -283,6 +283,8 @@ document.addEventListener('click', async e => { if (!ME || ME.role === 'tech') r
   if ((b = q('[data-cart]'))) return cartSheet(b.dataset.cart, b.dataset.mt || '');
   if ((b = q('[data-mvin]'))) return inSheet(b.dataset.mvin);
   if (q('[data-prices]')) return priceSheet();
+  if (q('[data-annme]')) return annList();
+  if (q('[data-lowset]')) return lowSheet();
   if ((b = q('[data-mvdel]'))) { const v = DB.mov.find(x => x.id === b.dataset.mvdel); if (!v || !(await ask({ title: 'حذف الحركة', text: `${KIND[v.kind][0]} ${MAT(v.mat).name} ${nf(v.qty)} ${MAT(v.mat).unit} · ${esc(U(v.tid).name)}`, tone: 'bad', icon: 'trash', ok: 'حذف' }))) return; DB.mov = DB.mov.filter(x => x !== v); logA('حذف حركة مواد'); save(); return renderDesk(); }
   if ((b = q('[data-matdel]'))) return matDel(b.dataset.matdel);
   if ((b = q('[data-matedit]'))) return matSheet(MATS().find(x => x.id === b.dataset.matedit));
@@ -386,7 +388,10 @@ const lrDue = () => { const l = lrLast(); return dutyTechs().length && (!l || Da
 async function lrSend() { const T = dutyTechs(); if (!T.length) return toast('ماكو فني بالدوام هسه'); const r = { id: uid() + uid(), at: Date.now(), by: ME.id, techs: T.map(u => u.id), resp: {} };
   DB.locreq.push(r); logA(`طلب تسجيل الموقع من ${T.length} فني`); save(); toast(`أرسل الطلب إلى ${T.length} فني`, 'ok'); renderDesk(); }
 let LRTOLD = '';
-setInterval(() => { if (!ME || ME.role === 'tech' || !lrDue()) return; const k = (lrLast() || {}).id || 'none'; if (LRTOLD === k) return; LRTOLD = k; toast('حان وقت تذكير الفنيين بتسجيل موقعهم'); if (PG === 'dash') renderDesk(); }, 60000);
+setInterval(() => { if (!ME || ME.role === 'tech' || !lrDue()) return; const l = lrLast(), k = (l || {}).id || 'none'; if (LRTOLD === k) return; LRTOLD = k; toast('حان وقت تذكير الفنيين بتسجيل موقعهم'); if (PG === 'dash') renderDesk(); if (l) lrRemind(l.id); }, 60000);
+/* إشعار واحد لكل الموظفين: أول جهاز يحجزه بالطلب الأخير هو اللي يرسل */
+async function lrRemind(id) { try { const r = FS.doc('locreq/' + id), ok = await FS.runTransaction(async tx => { const d = await tx.get(r); if (!d.exists || d.data().rem) return false; tx.set(r, Object.assign({}, d.data(), { rem: Date.now() })); return true; });
+    if (ok && typeof notify === 'function') notify(['@staff'], 'حان وقت طلب الموقع', `أرسل تذكير للفنيين لتسجيل موقعهم (${dutyTechs().length} بالدوام)`, './', 'lrrem', true); } catch (e) { console.warn('lrRemind', e); } }
 function locCard() { const l = lrLast(), due = lrDue(), T = dutyTechs(); if (!l && !T.length) return '';
   const rows = l ? l.techs.map(id => { const u = U(id), at = (l.resp || {})[id]; return `<div class="lr-r ${at ? 'ok' : 'no'}"><b>${esc(u.name || '')}</b><span class="sp"></span>${at ? `<span class="lr-s ok">استجاب ${hm(at)}</span><button class="btn soft sm" data-trv="${id}">${ic('map')}التنقلات</button>` : `<span class="lr-s no">${Date.now() - l.at > 10 * 6e4 ? 'لم يستجب' : 'بانتظار الرد'}</span>`}</div>`; }).join('') : '';
   const miss = l ? l.techs.filter(id => !(l.resp || {})[id]).length : 0;
