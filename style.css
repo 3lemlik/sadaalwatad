@@ -877,3 +877,6 @@ body.tmfs{overflow:hidden}
 @media(max-width:700px){.tmap-c .card-h .hm{display:none}.tmap-c.fs .card-h{padding-top:calc(12px + var(--sat,0px))}}
 /* خرائط Leaflet داخل الصفحة تبقى تحت النوافذ: طبقاتها (z-index 400+) ما تطلع فوگ المودال */
 .tmap-w,.tmap,.mapw,.map{isolation:isolate}
+/* أزرار كارت موقع المكتب: صف مرتب بالحاسوب، وشبكة بالموبايل */
+.set-acts{display:flex;gap:8px;flex-wrap:wrap}.set-acts .sv{margin-inline-start:auto;min-width:110px}.set-acts a.btn{text-decoration:none}
+@media(max-width:700px){.set-acts{display:grid;grid-template-columns:1fr 1fr}.set-acts .btn{width:100%;justify-content:center}.set-acts .btn:first-child{grid-column:1/-1}.set-acts .sv{grid-column:1/-1;margin:4px 0 0}}
