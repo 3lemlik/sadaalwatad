@@ -40,7 +40,7 @@ function pushDiff(col, oldS, o) { if (col === 'locreq') return !oldS && ME.role 
 let PUSHURL = (() => { try { const q = new URLSearchParams(location.search); const v = { tk: q.get('tk'), lr: q.get('lr') }; if (v.tk || v.lr) history.replaceState(null, '', location.pathname); return v; } catch (e) { return {}; } })();
 function pushOpen() { if (!ME) return; const v = PUSHURL; if (v.lr) { v.lr = null; if (window.lrAnswer) setTimeout(lrAnswer, 800); }
   if (v.tk && DB.tickets.some(t => t.id === v.tk)) { const id = v.tk; v.tk = null; if (ME.role === 'tech') { TT = id; TANIM = null; renderTech(); } else if (!document.querySelector('.mdl')) ticketView(id); } }
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.url) { try { const q = new URL(e.data.url, location.href).searchParams; PUSHURL = { tk: q.get('tk'), lr: q.get('lr') }; pushOpen(); } catch (x) { } } });
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.push) { if (e.data.push.tag === 'lr' && window.lrAnswer) setTimeout(lrAnswer, 300); return; } if (e.data && e.data.url) { try { const q = new URL(e.data.url, location.href).searchParams; PUSHURL = { tk: q.get('tk'), lr: q.get('lr') }; pushOpen(); } catch (x) { } } });
 /* بطاقة تفعيل الإشعارات */
 function pushCard(where) { const st = pushState(); if (st === 'on' || st === 'nosetup' || st === 'unsupported') return '';
   const txt = st === 'denied' ? 'الإشعارات مرفوضة على هذا الجهاز، فعلها من إعدادات الموبايل للتطبيق' : st === 'ios-home' ? 'ثبت التطبيق على الشاشة الرئيسية حتى توصلك الإشعارات' : where === 'tech' ? 'فعل الإشعارات حتى توصلك التذاكر وطلبات الموقع' : 'فعل الإشعارات على هذا الجهاز حتى توصلك ردود الفنيين';
