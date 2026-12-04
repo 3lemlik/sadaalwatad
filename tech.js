@@ -60,7 +60,7 @@ let LRBUSY = false;
 const lrPending = () => ME ? DB.locreq.filter(r => (r.techs || []).includes(ME.id) && !(r.resp || {})[ME.id] && Date.now() - r.at < 3 * 36e5) : [];
 async function lrAnswer() { if (LRBUSY || !ME || ME.role !== 'tech' || document.hidden) return; const P = lrPending(); if (!P.length) return; LRBUSY = true;
   try { const ok = await trkTick('req'); if (ok) { const at = Date.now(); P.forEach(r => { r.resp = Object.assign({}, r.resp, { [ME.id]: at }); }); save(); toast('تم تسجيل موقعك', 'ok'); try { navigator.vibrate && navigator.vibrate(120); } catch (e) { } }
-    else toast('ما گدرنا ناخذ موقعك، فعل خدمة الموقع', 'bad'); } finally { LRBUSY = false; } }
+    else toast('تعذر تحديد موقعك، فعل خدمة الموقع', 'bad'); } finally { LRBUSY = false; } }
 setInterval(lrAnswer, 15000);
 async function tPing() { if (!ME || ME.role !== 'tech' || document.hidden) return; await geoCheck(); STORE.ping('on'); trkTick('auto'); }
 try { navigator.permissions && navigator.permissions.query({ name: 'geolocation' }).then(p => { p.onchange = () => { if (p.state === 'denied') { GEO = 'off'; STORE.ping(document.hidden ? 'bg' : 'on'); } else tPing(); }; }); } catch (e) { }
@@ -159,7 +159,7 @@ function mySpeed() { const d = new Date(), mk = monthKey(d), pv = monthKey(new D
    ${diff !== null ? `<div class="spd-t" style="color:${diff >= 0 ? 'var(--ok)' : 'var(--bad)'}">${diff >= 0 ? '▲ أسرع' : '▼ أبطأ'} بنسبة <span class="num">${Math.abs(diff)}%</span> من الشهر الماضي (${durTxt(p.avg)})</div>` : ''}
    <div class="spd-g"><div><small>أسرع تذكرة</small><b>${durTxt(c.fast)}</b></div><div><small>أبطأ تذكرة</small><b>${durTxt(c.slow)}</b></div><div><small>حلت من أول مرة</small><b class="num">${q}%</b></div></div>` : ``}</div>`; }
 
-/* حركة الانتقال بين الصفحات: تُطبق فقط عند ضغط الفني، لا عند تحديث البيانات */
+/* حركة الانتقال بين الصفحات: تطبق فقط عند ضغط الفني، لا عند تحديث البيانات */
 new MutationObserver(() => { if (!TANIM) return; const k = TANIM; TANIM = ''; const el = document.querySelector('#tapp .tsheet, #tapp .tpage'); const hd = document.querySelector('#tapp .th h2, #tapp .th p');
   if (el) { el.classList.remove('tv-next', 'tv-prev', 'tv-open', 'tv-back'); void el.offsetWidth; el.classList.add('tv-' + k); }
   document.querySelectorAll('#tapp .th h2, #tapp .th p, #tapp .tdh').forEach(h => { h.classList.add('tv-fade'); }); }).observe(document.getElementById('root'), { childList: true });

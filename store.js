@@ -64,7 +64,7 @@ const STORE = {
   changed() { clearTimeout(this.rTimer); this.rTimer = setTimeout(() => window.onData && onData(), 250); },
   errShown: {},
   err(e, col) { console.warn(col, e); if (!e || e.code !== 'permission-denied' || this.errShown[col]) return; this.errShown[col] = 1; const N = { ann: 'التبليغات', mov: 'المواد والعهدة', tickets: 'التذاكر', att: 'الحضور', alerts: 'التنبيهات', ded: 'الخصومات', log: 'السجل', users: 'الحسابات' };
-    toast(`تعذر تحميل ${N[col] || 'البيانات'}: قواعد الحماية في Firebase غير محدّثة`, 'bad'); },
+    toast(`تعذر تحميل ${N[col] || 'البيانات'}: قواعد الحماية في Firebase غير محدثة`, 'bad'); },
   /* الحفظ: يقارن كل عنصر بآخر نسخة معروفة ويرسل المتغير فقط */
   async save() {
     if (!FS || !ME) return; const ops = [], ev = [];
@@ -87,7 +87,7 @@ const STORE = {
   },
   /* إشارة الاتصال: يرسلها تطبيق الفني وهو مفتوح */
   ping(st) { if (!FS || !ME || ME.role !== 'tech') return; FS.doc('presence/' + ME.id).set({ at: Date.now(), st: st || 'on', geo: window.GEO || '?' }, { merge: true }).catch(() => { }); },
-  /* النسخ الاحتياطي: كل المجموعات كاملة وليس فقط ما هو محمّل في الشاشة */
+  /* النسخ الاحتياطي: كل المجموعات كاملة وليس فقط ما هو محمل في الشاشة */
   async backup(withPhotos, prog) { const out = { app: 'sadaalwatad', v: 1, at: Date.now(), by: ME.id, data: {} }, cols = ['users', 'tickets', 'att', 'alerts', 'ded', 'log', 'mov', 'ann', 'subs', 'calls'].concat(withPhotos ? ['photos'] : []);
     for (const c of cols) { prog && prog(c); const s = await FS.collection(c).get(); out.data[c] = s.docs.map(d => Object.assign(d.data(), { id: d.id })); }
     for (const p of ['settings/main', 'meta/counter']) { const d = await FS.doc(p).get(); if (d.exists) out.data[p] = d.data(); }

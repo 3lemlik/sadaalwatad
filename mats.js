@@ -4,7 +4,7 @@
 const DEF_MATS = [{ id: 'cable', name: 'كيبل', unit: 'قطعة', dev: false, sizes: [40, 50, 100] }, { id: 'onu', name: 'ONU', unit: 'جهاز', dev: true }];
 const ALLMATS = () => (DB.settings.mats && DB.settings.mats.length ? DB.settings.mats : DEF_MATS);
 const MATS = () => ALLMATS().filter(m => !m.hidden);
-/* المادة ذات الأطوال (مثل الكيبل) تتحول إلى بنود: كيبل 40 متر، كيبل 50 متر... وكل بند يُعد بالقطعة */
+/* المادة ذات الأطوال (مثل الكيبل) تتحول إلى بنود: كيبل 40 متر، كيبل 50 متر... وكل بند يعد بالقطعة */
 const itemsOf = L => L.flatMap(m => m.sizes && m.sizes.length && !m.dev ? m.sizes.map(z => ({ id: m.id + ':' + z, name: `${m.name} ${z} متر`, unit: 'قطعة', dev: false, parent: m.id, size: z })) : [m]);
 const ITEMS = () => itemsOf(MATS());
 const MAT = id => { const A = ALLMATS(), f = itemsOf(A).find(m => m.id === id) || A.find(m => m.id === id); if (f) return f; const [p, z] = String(id).split(':'), par = A.find(m => m.id === p); return par && z ? { id, name: `${par.name} ${z} متر`, unit: 'قطعة', dev: false } : (OLD_MATS[id] || { id, name: id, unit: '', dev: false }); };

@@ -840,3 +840,15 @@ html[data-theme=dark] .wh-add{color:#5AA2F0}
 .tbl td.fn-i{white-space:normal;min-width:220px;font-size:13px;line-height:1.7}
 .fn-u{display:flex;flex-direction:column}.fn-u>div{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}.fn-u>div:last-child{border:0}.fn-u small{color:var(--dim)}.fn-u b.num{font-size:16px}
 .mt-w{display:block;margin-top:6px;color:var(--bad);font-size:12px;font-weight:700}
+/* ===== شارات نصية بدون كبسولة ولا نقطة ===== */
+.bdg{background:none!important;padding:0;height:auto;border-radius:0;gap:4px;font-weight:700;font-size:12.5px;line-height:1.4}
+.bdg::before{display:none!important}
+.bdg.closed{color:var(--mute)}
+.bdg+.bdg{padding-inline-start:9px;border-inline-start:1px solid var(--line2)}
+.bdg.pst{padding:3px 8px;border-radius:6px;background:color-mix(in srgb,var(--warn) 12%,transparent)!important}
+.at-st,.avl-l,.mk-b,.pres.geo{background:none!important;padding:0!important;border-radius:0!important;font-weight:700}
+/* الرئيسية: العمود الجانبي */
+.dash-side{display:flex;flex-direction:column;gap:18px;min-width:0}.dash-side>.card{margin:0!important}
+@media print{body.printing *{-webkit-print-color-adjust:exact;print-color-adjust:exact}body.printing .paper{border-radius:0}}
+.pres i,.seg i.d{display:none!important}
+.avl-r>i.d{width:3px;height:28px;border-radius:2px}
