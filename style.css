@@ -618,6 +618,7 @@ html[data-theme=dark] .thr .wm img{content:url(mark-d.png)}
 .att-top .btn.pch.in{color:#0B9563}.att-top .btn.pch.out{color:#D9374B}.att-top .btn.pch.re{color:#0253AC}
 .att-top .btn.pch::after{display:none}
 .att-card .warnbox{margin:12px 14px 0!important}
+.att-card .lv-row{margin:0;padding:14px 14px 0;border-top:0}
 .att-steps{margin:0;padding:12px 14px 14px;gap:8px}
 .att-steps div{background:var(--card2)}
 /* مربعات الأرقام بأيقونات */
