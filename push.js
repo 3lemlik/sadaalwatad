@@ -10,8 +10,8 @@ async function pushEnable(ask) { if (PUSHBUSY || !ME) return pushState(); const 
   if (Notification.permission !== 'granted') return 'ask'; PUSHBUSY = true;
   try { await loadMsg(); const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register('sw.js')); await navigator.serviceWorker.ready;
     const tok = await firebase.messaging().getToken({ vapidKey: pushCfg().vapid, serviceWorkerRegistration: reg }); if (!tok) return 'err';
-    const k = 'push_tok_' + ME.id; if (localStorage.getItem(k) !== tok) { const r = FS.doc('push/' + ME.id), d = await r.get(), old = (d.exists && d.data().tokens) || [];
-      await r.set({ tokens: [tok].concat(old.filter(x => x !== tok)).slice(0, 5), at: Date.now(), role: ME.role }); localStorage.setItem(k, tok); }
+    const k = 'push_tok_' + ME.id, kv = tok + '|' + dayKey(Date.now()); if (localStorage.getItem(k) !== kv) { const r = FS.doc('push/' + ME.id), d = await r.get(), old = (d.exists && d.data().tokens) || [];
+      await r.set({ tokens: [tok].concat(old.filter(x => x !== tok)).slice(0, 5), at: Date.now(), role: ME.role }); localStorage.setItem(k, kv); }
     return 'on'; } catch (e) { console.warn('push', e); return 'err'; } finally { PUSHBUSY = false; } }
 /* إرسال إشعار: to قائمة حسابات، و '@staff' يعني كل المدراء والموظفين */
 async function notify(to, title, body, url, tag, self) { const c = pushCfg(); if (!c.worker || !AUTH || !AUTH.currentUser) return null; const ids = [...new Set(to)].filter(x => x && (self || x !== ME.id)); if (!ids.length) return null;
@@ -23,7 +23,7 @@ function pushEvents(ev) { if (!ev.length || !pushCfg().worker) return; const tkb
     if (e.k === 'assign') notify([t.techId], `تذكرة جديدة #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'back') notify([t.techId], `أعيدت إليك التذكرة #${t.no}`, e.txt || tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'newst') notify(['@staff'], `تذكرة جديدة #${t.no} فتحها ${ME.name}`, `${tkb(t)}${t.prio === 'urgent' ? ' · عاجلة' : ''} · ${t.techId ? 'الفني ' + (U(t.techId).name || '') : 'بدون فني مسند'}`, './?tk=' + t.id, 'new' + t.id);
-    else if (e.k === 'helper') { notify([t.helper], `أنت فني مساعد بالتذكرة #${t.no}`, `مع ${U(t.techId).name || ''} · ${tkb(t)} · أرفق موقعك من التذكرة لما توصل`, './?tk=' + t.id, 'hp' + t.id); if (ME.role === 'tech') notify(['@staff'], `اختار ${ME.name} فنيا مساعدا #${t.no}`, `المساعد: ${U(t.helper).name || ''} · ${tkb(t)}`, './?tk=' + t.id, 'tk' + t.id); }
+    else if (e.k === 'helper') { notify([t.helper], `أنت فني مساعد بالتذكرة #${t.no}`, `مع ${U(t.techId).name || ''} · ${tkb(t)} · أرفق موقعك من التذكرة عند وصولك`, './?tk=' + t.id, 'hp' + t.id); if (ME.role === 'tech') notify(['@staff'], `اختار ${ME.name} فنيا مساعدا #${t.no}`, `المساعد: ${U(t.helper).name || ''} · ${tkb(t)}`, './?tk=' + t.id, 'tk' + t.id); }
     else if (e.k === 'pool') notify(e.techs, `تذكرة بانتظار فني #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'reply') { const res = e.u.kind === 'res', by = U(t.by); notify(['@staff'], res ? `حلت التذكرة #${t.no} وتنتظر التأكيد` : `رد الفني على التذكرة #${t.no}`, `${ME.name}: ${noH(e.u.text || '')}`.slice(0, 200), './?tk=' + t.id, 'tk' + t.id); }
     else if (e.k === 'claim') notify(['@staff'], `استلم ${ME.name} التذكرة #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
@@ -55,6 +55,13 @@ let PUSHURL = (() => { try { const q = new URLSearchParams(location.search); con
 function pushOpen() { if (!ME) return; const v = PUSHURL; if (v.ann) { v.ann = null; setTimeout(() => { if (!document.querySelector('.mdl,.dlg')) annList(); }, 600); } if (v.lr) { v.lr = null; if (window.lrAnswer) setTimeout(lrAnswer, 800); }
   if (v.tk && DB.tickets.some(t => t.id === v.tk)) { const id = v.tk; v.tk = null; if (ME.role === 'tech') { TT = id; TANIM = null; renderTech(); } else if (!document.querySelector('.mdl')) ticketView(id); } }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.push) { if (e.data.push.tag === 'lr' && window.lrAnswer) setTimeout(lrAnswer, 300); return; } if (e.data && e.data.url) { try { const q = new URL(e.data.url, location.href).searchParams; PUSHURL = { tk: q.get('tk'), lr: q.get('lr'), ann: q.get('ann') }; pushOpen(); } catch (x) { } } });
+/* حالة الإشعارات عند كل حساب (للمدير): منو مفعلها ومنو لا */
+let PUSHLIST = null;
+async function pushListLoad() { try { const s = await FS.collection('push').get(), o = {}; s.forEach(d => { const x = d.data(); o[d.id] = { n: (x.tokens || []).length, at: x.at || 0 }; }); PUSHLIST = o; } catch (e) { PUSHLIST = 'err'; } if (typeof renderDesk === 'function') renderDesk(); }
+function pushListCard() { if (!isAdmin() || !pushCfg().worker) return ''; const U2 = DB.users.filter(u => !u.off).sort((a, b) => (a.role === 'tech') - (b.role === 'tech') || a.name.localeCompare(b.name, 'ar'));
+  const body = PUSHLIST === null ? `<div class="card-b"><span class="hint">اعرض من فعل الإشعارات على هاتفه ومن لم يفعلها.</span> <button class="btn soft sm" data-act="pushlist">${ic('bell')}عرض الحالة</button></div>` : PUSHLIST === 'err' ? '<div class="card-b hint">تعذر جلب الحالة، حاول مرة أخرى.</div>'
+    : `<div class="tw"><table class="tbl"><thead><tr><th>الاسم</th><th>النوع</th><th>الإشعارات</th><th>آخر تحديث</th></tr></thead><tbody>${U2.map(u => { const p = PUSHLIST[u.id], on = p && p.n; return `<tr><td>${esc(u.name)}</td><td>${u.role === 'tech' ? 'فني' : u.role === 'admin' ? 'مدير' : 'موظف مكتب'}</td><td style="color:${on ? 'var(--ok)' : 'var(--bad)'}">${on ? `مفعلة${p.n > 1 ? ` على ${p.n} أجهزة` : ''}` : 'غير مفعلة'}</td><td>${p && p.at ? dfmt(p.at) : '—'}</td></tr>`; }).join('')}</tbody></table></div><div class="card-b hint">من تظهر عنده غير مفعلة: يفتح التطبيق من الشاشة الرئيسية ويضغط "تفعيل" في بطاقة الإشعارات ثم يسمح بها. في الآيفون يجب تثبيت التطبيق على الشاشة الرئيسية أولا.</div>`;
+  return `<div class="card" style="margin-top:18px"><div class="card-h"><h3>الإشعارات عند الموظفين</h3>${PUSHLIST && PUSHLIST !== 'err' ? `<span class="sp"></span><button class="btn soft sm" data-act="pushlist">تحديث</button>` : ''}</div>${body}</div>`; }
 /* بطاقة تفعيل الإشعارات */
 function pushCard(where) { const st = pushState(); if (st === 'on' || st === 'nosetup' || st === 'unsupported') return '';
   const txt = st === 'denied' ? 'الإشعارات مرفوضة على هذا الجهاز، فعلها من إعدادات الموبايل للتطبيق' : st === 'ios-home' ? 'ثبت التطبيق على الشاشة الرئيسية حتى توصلك الإشعارات' : where === 'tech' ? 'فعل الإشعارات حتى توصلك التذاكر وطلبات الموقع' : 'فعل الإشعارات على هذا الجهاز حتى توصلك ردود الفنيين';
