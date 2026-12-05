@@ -22,6 +22,7 @@ function pushEvents(ev) { if (!ev.length || !pushCfg().worker) return; const tkb
   ev.forEach(e => { const t = e.t;
     if (e.k === 'assign') notify([t.techId], `تذكرة جديدة #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'back') notify([t.techId], `أعيدت إليك التذكرة #${t.no}`, e.txt || tkb(t), './?tk=' + t.id, 'tk' + t.id);
+    else if (e.k === 'newst') notify(['@staff'], `تذكرة جديدة #${t.no} فتحها ${ME.name}`, `${tkb(t)}${t.prio === 'urgent' ? ' · عاجلة' : ''} · ${t.techId ? 'الفني ' + (U(t.techId).name || '') : 'بدون فني مسند'}`, './?tk=' + t.id, 'new' + t.id);
     else if (e.k === 'pool') notify(e.techs, `تذكرة بانتظار فني #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
     else if (e.k === 'reply') { const res = e.u.kind === 'res', by = U(t.by); notify(['@staff'], res ? `حلت التذكرة #${t.no} وتنتظر التأكيد` : `رد الفني على التذكرة #${t.no}`, `${ME.name}: ${noH(e.u.text || '')}`.slice(0, 200), './?tk=' + t.id, 'tk' + t.id); }
     else if (e.k === 'claim') notify(['@staff'], `استلم ${ME.name} التذكرة #${t.no}`, tkb(t), './?tk=' + t.id, 'tk' + t.id);
@@ -41,6 +42,7 @@ function pushDiff(col, oldS, o) { if (col === 'cmts') return !oldS && o.by === M
     if (o.techId && (!old || old.techId !== o.techId)) E.push({ k: 'assign', t: o });
     else if (o.techId && old && ['res', 'closed'].includes(old.status) && ['open', 'prog'].includes(o.status)) { const x = o.updates.filter(u => u.kind === 'sys').pop(); E.push({ k: 'back', t: o, txt: x && noH(x.text) }); }
     if (o.techId && old && old.postponed && !o.postponed) { const x = (o.updates || []).filter(u => u.kind === 'sys').pop(); E.push({ k: 'unpost', t: o, auto: !!(x && /انتهت مدة التأجيل/.test(x.text)) }); }
+    if (!old) E.push({ k: 'newst', t: o });
     if (!old && !o.techId && typeof dutyTechs === 'function') { const T = dutyTechs().map(u => u.id); if (T.length) E.push({ k: 'pool', t: o, techs: T }); }
   } else if (old) { if (!old.techId && o.techId === ME.id) E.push({ k: 'claim', t: o }); const seen = new Set((old.updates || []).map(u => u.id)); (o.updates || []).filter(u => !seen.has(u.id) && u.by === ME.id && ['upd', 'arr', 'res'].includes(u.kind)).forEach(u => E.push({ k: 'reply', t: o, u }));
     if (o.postponed && (!old.postponed || old.postponed.at !== o.postponed.at)) E.push({ k: 'reply', t: o, u: { kind: 'upd', text: 'أجل التذكرة: ' + (o.postponed.reason || '') } }); }
