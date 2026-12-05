@@ -75,6 +75,12 @@ const leaveQ = u => Math.max(0, +((u || {}).leaveQ || 0));
 /* موافقة المدير على الإجازة: p بالانتظار، y موافق، n مرفوض (الطلبات القديمة بدون حقل تعتبر موافق عليها) */
 const lvAp = x => (x && x.appr) || 'y';
 const admins = () => DB.users.filter(u => u.role === 'admin' && !u.off);
+/* تبديل الشفت: الموظف يداوم بوقت زميله، والزميل ياخذ وقته، بعد موافقة المدير */
+const SH0 = { start: '09:00', end: '17:00' };
+const shMin = sh => { const [a, b] = sh.start.split(':').map(Number), [c, d] = sh.end.split(':').map(Number); return (c * 60 + d) - (a * 60 + b); };
+const swapsOn = (tid, day) => DB.alerts.filter(x => x.type === 'swap' && x.day === day && (x.tid === tid || x.with === tid));
+const swapOf = (tid, day) => swapsOn(tid, day).find(x => lvAp(x) === 'y');
+function shiftOn(u, day) { const base = (u && u.shift) || SH0, s = u && day && swapOf(u.id, day); if (!s) return base; const o = U(s.tid === u.id ? s.with : s.tid); return (o && o.shift) || SH0; }
 function leavesUsed(tid, mk) { return DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day.slice(0, 7) === mk && lvAp(x) === 'y' && !(DB.att.find(a => a.tid === tid && a.day === x.day) || {}).in).sort((a, b) => a.day.localeCompare(b.day)); }
 function vacOf(tid, day) { const u = U(tid); if (!u || !u.id) return null; const lv = leaveOf(tid, day); if (!lv || lvAp(lv) !== 'y') return null; const a = DB.att.find(x => x.tid === tid && x.day === day); if (a && a.in) return null; const L = leavesUsed(tid, day.slice(0, 7)), i = L.findIndex(x => x.id === lv.id); return i > -1 && i < leaveQ(u) ? lv : null; }
 function absOf(tid, day) { const ab = DB.alerts.find(x => x.tid === tid && x.status === 'absent' && dayKey(x.at) === day); if (ab) return ab; const lv = leaveOf(tid, day); if (!lv) return null; const a = DB.att.find(x => x.tid === tid && x.day === day); if (a && a.in) return null; return vacOf(tid, day) ? null : lv; }
@@ -83,9 +89,8 @@ function techStats(tid, mk = monthKey(Date.now())) {
   const closed = T.filter(t => t.status === 'closed' && !t.noCount && inPer(t.closedAt, mk)).length;
   const visits = T.reduce((a, t) => a + t.updates.filter(u => u.kind === 'arr' && inPer(u.at, mk) && u.by === tid).length, 0);
   const ded = DB.ded.filter(d => d.tid === tid && inPer(d.at, mk)).reduce((a, d) => a + d.n, 0);
-  const A = DB.att.filter(a => a.tid === tid && perDayIn(a.day, mk)), u = U(tid), sh = u.shift || { start: '09:00', end: '17:00' };
-  const shiftMin = (() => { const [a, b] = sh.start.split(':').map(Number), [c, d] = sh.end.split(':').map(Number); return (c * 60 + d) - (a * 60 + b); })();
-  let work = 0, extra = 0, short = 0, days = 0, late = 0; A.forEach(a => { if (!a.in) return; days++; const m = attDur(a) / 6e4; work += m; extra += Math.max(0, m - shiftMin); short += dayShort(a, shiftMin); const [h, mi] = sh.start.split(':').map(Number), s = new Date(a.in.at); if (s.getHours() * 60 + s.getMinutes() > h * 60 + mi + 10) late++; });
+  const A = DB.att.filter(a => a.tid === tid && perDayIn(a.day, mk)), u = U(tid), shiftMin = shMin(u.shift || SH0);
+  let work = 0, extra = 0, short = 0, days = 0, late = 0; A.forEach(a => { if (!a.in) return; days++; const m = attDur(a) / 6e4, sh = shiftOn(u, a.day), shiftMin = shMin(sh); work += m; extra += Math.max(0, m - shiftMin); short += dayShort(a, shiftMin); const [h, mi] = sh.start.split(':').map(Number), s = new Date(a.in.at); if (s.getHours() * 60 + s.getMinutes() > h * 60 + mi + 10) late++; });
   const today = dayKey(Date.now()), absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && inPer(x.at, mk)).length + DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day <= today && perDayIn(x.day, mk) && !DB.alerts.some(y => y.tid === tid && y.status === 'absent' && dayKey(y.at) === x.day) && absOf(tid, x.day)).length,
     vac = DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day <= today && perDayIn(x.day, mk) && vacOf(tid, x.day)).length;
   return { closed, visits, ded, net: Math.max(0, closed - ded), open: T.filter(t => t.status !== 'closed').length, workMin: work, extraMin: extra, shortMin: short, days, late, absent, vac, shiftMin, newM: T.filter(inM).length };
