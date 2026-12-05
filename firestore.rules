@@ -35,14 +35,16 @@ service cloud.firestore {
       allow delete: if admin() && request.auth.uid != uid;
     }
     match /tickets/{id} {
-      allow read: if staff() || (tech() && (resource.data.techId == request.auth.uid || resource.data.techId == null));
+      allow read: if staff() || (tech() && (resource.data.techId == request.auth.uid || resource.data.techId == null || resource.data.get('helper', '') == request.auth.uid));
       allow create: if staff();
       allow update: if staff()
         || (tech() && resource.data.techId == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updates', 'status', 'rx', 'postponed', 'mats', 'noMats'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updates', 'status', 'rx', 'postponed', 'mats', 'noMats', 'helper'])
             && request.resource.data.status in ['open', 'prog', 'res'])
         || (tech() && resource.data.techId == null && request.resource.data.techId == request.auth.uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['techId', 'updates']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['techId', 'updates', 'helper']))
+        || (tech() && resource.data.get('helper', '') == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['updates']));
       allow delete: if can('tkdel');
     }
     match /att/{id} {

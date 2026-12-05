@@ -24,7 +24,7 @@ const mapUrl = l => `https://maps.google.com/?q=${l.lat},${l.lng}`;
 /* ===== البيانات ===== */
 const STATUS = { open: ['مفتوحة', 'open'], prog: ['قيد العمل', 'prog'], res: ['بانتظار التأكيد', 'res'], closed: ['مغلقة', 'closed'] };
 const FAULT = { device: ['جهاز المشترك', 'i-phone'], router: ['الراوتر', 'i-router'], fiber: ['الكيبل الضوئي', 'i-fiber'], prov: ['المزود', 'i-globe'] };
-const TYPES = ['انقطاع الخدمة', 'بطء الإنترنت', 'ضعف الإشارة', 'بور عالي', 'تبديل راوتر', 'قطع كيبل', 'نصب جديد', 'نقل خط', 'أخرى'];
+const TYPES = ['انقطاع الخدمة', 'بطء الإنترنت', 'ضعف الإشارة', 'بور عالي', 'تبديل راوتر', 'قطع كيبل', 'نصب جديد', 'نقل خط', 'تجديد اشتراك', 'أخرى'];
 let DB = { presence: {}, cmts: [], pay: [], sale: { items: {} }, mov: [], ann: [], subs: [], calls: [], locreq: [], users: [], tickets: [], att: [], alerts: [], ded: [], log: [], settings: { office: { lat: 0, lng: 0, radius: 150, set: false }, repeatDays: 30, ticketVal: 0 } };
 const save = () => STORE.save();
 const U = id => DB.users.find(u => u.id === id) || { name: 'غير مسند', id: '' };
@@ -74,6 +74,10 @@ const leaveOf = (tid, day) => DB.alerts.find(x => x.tid === tid && x.type === 'l
 const leaveQ = u => Math.max(0, +((u || {}).leaveQ || 0));
 /* موافقة المدير على الإجازة: p بالانتظار، y موافق، n مرفوض (الطلبات القديمة بدون حقل تعتبر موافق عليها) */
 const lvAp = x => (x && x.appr) || 'y';
+/* الفني المساعد: يطلع مع الفني الأساسي، والتذكرة تنحسب للاثنين. لازم يرفق موقعه قبل الحل والإغلاق */
+const hlpLoc = t => !!(t && t.helper && (t.updates || []).some(u => u.kind === 'hlp' && u.by === t.helper && u.loc));
+const hlpMiss = t => !!(t && t.helper && !hlpLoc(t));
+const hlpBusy = tid => DB.tickets.find(t => t.helper === tid && (t.status === 'open' || t.status === 'prog'));
 const admins = () => DB.users.filter(u => u.role === 'admin' && !u.off);
 /* تبديل الشفت: الموظف يداوم بوقت زميله، والزميل ياخذ وقته، بعد موافقة المدير */
 const SH0 = { start: '09:00', end: '17:00' };
@@ -86,7 +90,7 @@ function vacOf(tid, day) { const u = U(tid); if (!u || !u.id) return null; const
 function absOf(tid, day) { const ab = DB.alerts.find(x => x.tid === tid && x.status === 'absent' && dayKey(x.at) === day); if (ab) return ab; const lv = leaveOf(tid, day); if (!lv) return null; const a = DB.att.find(x => x.tid === tid && x.day === day); if (a && a.in) return null; return vacOf(tid, day) ? null : lv; }
 function techStats(tid, mk = monthKey(Date.now())) {
   const T = DB.tickets.filter(t => t.techId === tid), inM = t => inPer(t.at, mk);
-  const closed = T.filter(t => t.status === 'closed' && !t.noCount && inPer(t.closedAt, mk)).length;
+  const closed = T.filter(t => t.status === 'closed' && !t.noCount && inPer(t.closedAt, mk)).length + DB.tickets.filter(t => t.helper === tid && t.techId !== tid && t.status === 'closed' && !t.noCount && inPer(t.closedAt, mk)).length;
   const visits = T.reduce((a, t) => a + t.updates.filter(u => u.kind === 'arr' && inPer(u.at, mk) && u.by === tid).length, 0);
   const ded = DB.ded.filter(d => d.tid === tid && inPer(d.at, mk)).reduce((a, d) => a + d.n, 0);
   const A = DB.att.filter(a => a.tid === tid && perDayIn(a.day, mk)), u = U(tid), shiftMin = shMin(u.shift || SH0);

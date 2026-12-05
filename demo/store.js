@@ -60,6 +60,7 @@ const STORE = {
       ['tickets', 'att', 'alerts', 'ded', 'mov', 'pay'].forEach(n => this.listen(n, c(n).where(n === 'tickets' ? 'techId' : 'tid', '==', me.id)));
       this.listen('cmts', c('cmts').where('techId', '==', me.id));
       this.listen('tickets', c('tickets').where('techId', '==', null), 'pool');
+      this.listen('tickets', c('tickets').where('helper', '==', me.id), 'hlp');
       this.listen('ann', c('ann').where('aud', 'array-contains', 'all'), 'ann-all');
       this.listen('ann', c('ann').where('aud', 'array-contains', me.id), 'ann-me');
       this.listen('locreq', c('locreq').where('techs', 'array-contains', me.id));
