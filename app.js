@@ -29,6 +29,9 @@ let DB = { presence: {}, cmts: [], pay: [], sale: { items: {} }, mov: [], ann: [
 const save = () => STORE.save();
 const U = id => DB.users.find(u => u.id === id) || { name: 'غير مسند', id: '' };
 const techs = () => DB.users.filter(u => u.role === 'tech' && !u.off);
+/* كل من يسجل حضور: الفريق الفني ثم موظفو المكتب والمدراء */
+const attUsers = () => [...techs(), ...DB.users.filter(u => u.role !== 'tech' && !u.off)];
+const isStaffU = u => u && u.role !== 'tech';
 const logA = (text) => { DB.log.unshift({ id: uid() + uid(), at: Date.now(), by: ME && ME.id, text }); };
 
 /* ===== الحسابات ===== */
@@ -67,7 +70,11 @@ const isOwner = () => !!(ME && window.OWNER && ME.id === window.OWNER);
 /* استثناء الحضور من خارج المكتب: يومي، لغاية تاريخ، أو دائم */
 const attFree = u => { const f = u && u.attFree; return !!(f && (f.until === 'always' || f.until >= dayKey(Date.now()))); };
 const leaveOf = (tid, day) => DB.alerts.find(x => x.tid === tid && x.type === 'leave' && x.day === day);
-function absOf(tid, day) { const ab = DB.alerts.find(x => x.tid === tid && x.status === 'absent' && dayKey(x.at) === day); if (ab) return ab; const lv = leaveOf(tid, day); if (!lv) return null; const a = DB.att.find(x => x.tid === tid && x.day === day); return a && a.in ? null : lv; }
+/* إجازة الموظف ضمن رصيده الشهري: البلاغات المستخدمة (ما حضر بيومها) مرتبة بالتاريخ، أول N منها إجازة والباقي غياب */
+const leaveQ = u => Math.max(0, +((u || {}).leaveQ || 0));
+function leavesUsed(tid, mk) { return DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day.slice(0, 7) === mk && !(DB.att.find(a => a.tid === tid && a.day === x.day) || {}).in).sort((a, b) => a.day.localeCompare(b.day)); }
+function vacOf(tid, day) { const u = U(tid); if (!isStaffU(u)) return null; const lv = leaveOf(tid, day); if (!lv) return null; const a = DB.att.find(x => x.tid === tid && x.day === day); if (a && a.in) return null; const L = leavesUsed(tid, day.slice(0, 7)), i = L.findIndex(x => x.id === lv.id); return i > -1 && i < leaveQ(u) ? lv : null; }
+function absOf(tid, day) { const ab = DB.alerts.find(x => x.tid === tid && x.status === 'absent' && dayKey(x.at) === day); if (ab) return ab; const lv = leaveOf(tid, day); if (!lv) return null; const a = DB.att.find(x => x.tid === tid && x.day === day); if (a && a.in) return null; return vacOf(tid, day) ? null : lv; }
 function techStats(tid, mk = monthKey(Date.now())) {
   const T = DB.tickets.filter(t => t.techId === tid), inM = t => inPer(t.at, mk);
   const closed = T.filter(t => t.status === 'closed' && !t.noCount && inPer(t.closedAt, mk)).length;
@@ -76,8 +83,9 @@ function techStats(tid, mk = monthKey(Date.now())) {
   const A = DB.att.filter(a => a.tid === tid && perDayIn(a.day, mk)), u = U(tid), sh = u.shift || { start: '09:00', end: '17:00' };
   const shiftMin = (() => { const [a, b] = sh.start.split(':').map(Number), [c, d] = sh.end.split(':').map(Number); return (c * 60 + d) - (a * 60 + b); })();
   let work = 0, extra = 0, short = 0, days = 0, late = 0; A.forEach(a => { if (!a.in) return; days++; const m = attDur(a) / 6e4; work += m; extra += Math.max(0, m - shiftMin); short += dayShort(a, shiftMin); const [h, mi] = sh.start.split(':').map(Number), s = new Date(a.in.at); if (s.getHours() * 60 + s.getMinutes() > h * 60 + mi + 10) late++; });
-  const today = dayKey(Date.now()), absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && inPer(x.at, mk)).length + DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day <= today && perDayIn(x.day, mk) && !DB.alerts.some(y => y.tid === tid && y.status === 'absent' && dayKey(y.at) === x.day) && !(DB.att.find(a => a.tid === tid && a.day === x.day) || {}).in).length;
-  return { closed, visits, ded, net: Math.max(0, closed - ded), open: T.filter(t => t.status !== 'closed').length, workMin: work, extraMin: extra, shortMin: short, days, late, absent, shiftMin, newM: T.filter(inM).length };
+  const today = dayKey(Date.now()), absent = DB.alerts.filter(x => x.tid === tid && x.status === 'absent' && inPer(x.at, mk)).length + DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day <= today && perDayIn(x.day, mk) && !DB.alerts.some(y => y.tid === tid && y.status === 'absent' && dayKey(y.at) === x.day) && absOf(tid, x.day)).length,
+    vac = DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day <= today && perDayIn(x.day, mk) && vacOf(tid, x.day)).length;
+  return { closed, visits, ded, net: Math.max(0, closed - ded), open: T.filter(t => t.status !== 'closed').length, workMin: work, extraMin: extra, shortMin: short, days, late, absent, vac, shiftMin, newM: T.filter(inM).length };
 }
 /* تاريخ التذكرة: وقت العمل الفعلي (بدون الفترات اللي چانت بيها مغلقة) وعدد مرات إعادة فتحها */
 const CLOSE_RE = /^(تم التأكد من حل المشكلة مع المشترك وإغلاق التذكرة|أغلقت التذكرة من المكتب مباشرة)/;
