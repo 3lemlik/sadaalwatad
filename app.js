@@ -72,8 +72,11 @@ const attFree = u => { const f = u && u.attFree; return !!(f && (f.until === 'al
 const leaveOf = (tid, day) => DB.alerts.find(x => x.tid === tid && x.type === 'leave' && x.day === day);
 /* إجازة الموظف ضمن رصيده الشهري: البلاغات المستخدمة (ما حضر بيومها) مرتبة بالتاريخ، أول N منها إجازة والباقي غياب */
 const leaveQ = u => Math.max(0, +((u || {}).leaveQ || 0));
-function leavesUsed(tid, mk) { return DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day.slice(0, 7) === mk && !(DB.att.find(a => a.tid === tid && a.day === x.day) || {}).in).sort((a, b) => a.day.localeCompare(b.day)); }
-function vacOf(tid, day) { const u = U(tid); if (!u || !u.id) return null; const lv = leaveOf(tid, day); if (!lv) return null; const a = DB.att.find(x => x.tid === tid && x.day === day); if (a && a.in) return null; const L = leavesUsed(tid, day.slice(0, 7)), i = L.findIndex(x => x.id === lv.id); return i > -1 && i < leaveQ(u) ? lv : null; }
+/* موافقة المدير على الإجازة: p بالانتظار، y موافق، n مرفوض (الطلبات القديمة بدون حقل تعتبر موافق عليها) */
+const lvAp = x => (x && x.appr) || 'y';
+const admins = () => DB.users.filter(u => u.role === 'admin' && !u.off);
+function leavesUsed(tid, mk) { return DB.alerts.filter(x => x.tid === tid && x.type === 'leave' && x.day.slice(0, 7) === mk && lvAp(x) === 'y' && !(DB.att.find(a => a.tid === tid && a.day === x.day) || {}).in).sort((a, b) => a.day.localeCompare(b.day)); }
+function vacOf(tid, day) { const u = U(tid); if (!u || !u.id) return null; const lv = leaveOf(tid, day); if (!lv || lvAp(lv) !== 'y') return null; const a = DB.att.find(x => x.tid === tid && x.day === day); if (a && a.in) return null; const L = leavesUsed(tid, day.slice(0, 7)), i = L.findIndex(x => x.id === lv.id); return i > -1 && i < leaveQ(u) ? lv : null; }
 function absOf(tid, day) { const ab = DB.alerts.find(x => x.tid === tid && x.status === 'absent' && dayKey(x.at) === day); if (ab) return ab; const lv = leaveOf(tid, day); if (!lv) return null; const a = DB.att.find(x => x.tid === tid && x.day === day); if (a && a.in) return null; return vacOf(tid, day) ? null : lv; }
 function techStats(tid, mk = monthKey(Date.now())) {
   const T = DB.tickets.filter(t => t.techId === tid), inM = t => inPer(t.at, mk);
